@@ -16,10 +16,24 @@ class Offer:
     to_airport: str = ""
     stops: int = 0
     duration_minutes: int = 0
+    stop_airports: list[str] = field(default_factory=list)
+    flight_numbers: list[str] = field(default_factory=list)
+
+    @property
+    def stops_text(self) -> str:
+        if self.stops == 0:
+            return "direct"
+        via = f" via {', '.join(self.stop_airports)}" if self.stop_airports else ""
+        return f"{self.stops} stop" + ("s" if self.stops > 1 else "") + via
+
+    @property
+    def duration_text(self) -> str:
+        h, m = divmod(self.duration_minutes, 60)
+        return f"{h}h{m:02d}" if self.duration_minutes else ""
 
     def describe(self) -> str:
         airline = " + ".join(dict.fromkeys(self.airlines)) or "Unknown airline"
-        stops = "direct" if self.stops == 0 else f"{self.stops} stop" + ("s" if self.stops > 1 else "")
+        stops = self.stops_text
         hours, mins = divmod(self.duration_minutes, 60)
         dur = f", {hours}h{mins:02d}" if self.duration_minutes else ""
         route = f" {self.from_airport}→{self.to_airport}" if self.from_airport else ""

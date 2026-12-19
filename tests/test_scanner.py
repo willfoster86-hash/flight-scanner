@@ -152,3 +152,30 @@ def test_dashboard_builds(tmp_path):
     assert "/*__DATA__*/null" not in html
     data = json.loads(html.split("const DATA = ", 1)[1].split(";\n", 1)[0])
     assert data["sample"] is True and len(data["routes"][0]["points"]) == 10
+
+
+def test_ranking_puts_direct_and_oneworld_first():
+    from scanner import preferences
+    from scanner.models import Offer
+
+    cheap = Offer(price=600, airlines=["Korean Air", "Korean Air"], stops=1)
+    ow_stop = Offer(price=700, airlines=["Finnair", "Finnair"], stops=1)
+    direct_other = Offer(price=900, airlines=["ANA"], stops=0)
+    direct_ow = Offer(price=1100, airlines=["British Airways"], stops=0)
+    mixed = Offer(price=650, airlines=["Finnair", "Korean Air"], stops=1)
+    ranked = preferences.rank([cheap, ow_stop, direct_other, direct_ow, mixed], True, ["ONEWORLD"])
+    assert [o.price for o in ranked] == [1100, 900, 700, 600, 650]
+    assert preferences.tags(direct_ow, ["ONEWORLD"]) == ["direct", "oneworld"]
+    assert preferences.tags(mixed, ["ONEWORLD"]) == []   # only partly oneworld
+    assert [o.price for o in preferences.rank([cheap, ow_stop], False, [])] == [600, 700]
+
+
+def test_summary_lists_options_with_times(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    main.main(["--config", str(ROOT / "watches.yaml"), "--db", str(tmp_path / "h.sqlite"),
+               "--sample", str(FIXTURE), "--summary", "always", "--dry-run"])
+    out = capsys.readouterr().out
+    jal = out.index("Japan Airlines · ✓ direct, oneworld")
+    assert jal < out.index("Finnair · ✓ oneworld")
+    assert "Thu 14 Oct 11:35 → 08:20 (+1) · 13h45 · LHR→HND · JL 44" in out
+    assert "1 stop via HEL" in out

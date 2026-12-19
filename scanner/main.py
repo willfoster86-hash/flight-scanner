@@ -13,7 +13,7 @@ import sys
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
-from . import config, deals, sources
+from . import config, deals, preferences, sources
 from .alerts import Notifier, esc
 from .history import History
 from .models import SearchResult, SourceError
@@ -40,6 +40,46 @@ def link(url: str, text: str) -> str:
     return f'<a href="{esc(url).replace(chr(34), "&quot;")}">{esc(text)}</a>' if url else ""
 
 
+def when(text: str) -> str:
+    """'2027-10-14 19:35' -> 'Thu 14 Oct 19:35'."""
+    try:
+        t = dt.datetime.strptime(text, "%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return text or "?"
+    return t.strftime("%a %d %b %H:%M")
+
+
+def times(o) -> str:
+    """'Thu 14 Oct 19:35 → 14:00 (+1)'."""
+    try:
+        d = dt.datetime.strptime(o.depart_time, "%Y-%m-%d %H:%M")
+        a = dt.datetime.strptime(o.arrive_time, "%Y-%m-%d %H:%M")
+    except (TypeError, ValueError):
+        return when(o.depart_time)
+    days = (a.date() - d.date()).days
+    return f"{when(o.depart_time)} → {a:%H:%M}" + (f" (+{days})" if days else "")
+
+
+def option_lines(w: config.Watch, r: SearchResult, sym: str) -> list[str]:
+    ranked = preferences.rank(r.offers, w.prefer_direct, w.prefer_alliances)[: w.summary_options]
+    if not ranked:
+        return []
+    wants = (["direct"] if w.prefer_direct else []) + [a.lower().replace("_", " ") for a in w.prefer_alliances]
+    head = "Top options" + (f" ({' and '.join(wants)} first)" if wants else "")
+    lines = [f"<b>{esc(head)}:</b>"]
+    for i, o in enumerate(ranked, 1):
+        airline = " + ".join(dict.fromkeys(o.airlines)) or "Unknown airline"
+        tag = preferences.tags(o, w.prefer_alliances)
+        tag_text = f" · ✓ {esc(', '.join(tag))}" if tag else ""
+        lines.append(f"{i}. <b>{money(o.price, sym)}</b> {esc(airline)}{tag_text}")
+        detail = [times(o), o.duration_text, f"{o.from_airport}→{o.to_airport}" if o.from_airport else "", o.stops_text if o.stops else ""]
+        if o.flight_numbers:
+            detail.append(" / ".join(o.flight_numbers))
+        lines.append("    " + esc(" · ".join(x for x in detail if x)))
+    lines.append("<i>Times are the outbound flight, local time. Return times are on Google Flights.</i>")
+    return lines
+
+
 def google_line(r: SearchResult, sym: str) -> str:
     if r.google_typical_low and r.google_typical_high:
         level = f", and today's price is <b>{esc(r.google_price_level)}</b>" if r.google_price_level else ""
@@ -56,6 +96,7 @@ def deal_message(o: RouteOutcome, sym: str) -> tuple[str, str]:
         f"<b>{money(best.price, sym)}</b> {trip}, {esc(w.cabin.replace('_', ' '))}",
         "Why: " + esc("; ".join(v.reasons)),
         "Flight: " + esc(best.describe()),
+        "Outbound: " + esc(times(best)),
         "Dates: " + esc(w.dates_text),
     ]
     g = google_line(r, sym)
@@ -80,8 +121,7 @@ def summary_message(outcomes: list[RouteOutcome], sym: str, today: dt.date, used
         if o.previous is not None:
             diff = best.price - o.previous
             change = " (no change)" if diff == 0 else f" ({'▲' if diff > 0 else '▼'}{money(abs(diff), sym)} since yesterday)"
-        lines.append(f"Today: <b>{money(best.price, sym)}</b>{change}")
-        lines.append(esc(best.describe()))
+        lines.append(f"Cheapest today: <b>{money(best.price, sym)}</b>{change}")
         extra = []
         if o.lowest is not None:
             extra.append(f"Lowest seen: {money(o.lowest, sym)}")
@@ -93,8 +133,12 @@ def summary_message(outcomes: list[RouteOutcome], sym: str, today: dt.date, used
         g = google_line(o.result, sym)
         if g:
             lines.append(g)
+        options = option_lines(w, o.result, sym)
+        if options:
+            lines.append("")
+            lines.extend(options)
         if o.result.search_url:
-            lines.append(link(o.result.search_url, "Google Flights"))
+            lines.append(link(o.result.search_url, "See all options on Google Flights"))
     lines.append("")
     lines.append(f"<i>SerpApi searches this month: {used} of {limit}</i>")
     return f"Flight prices {today.strftime('%d %b')}", "\n".join(lines)
