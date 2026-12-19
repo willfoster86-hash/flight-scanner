@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flight prices</title>
+<meta name="claude:search" content="A flight price dashboard for tracked routes. Each route shows the cheapest fare now, the change since yesterday, the lowest price seen and the target, with a line chart of the cheapest fare over time against the target and the usual price range, plus a table of the cheapest flight options.">
 <style>
   :root {
     color-scheme: light;
@@ -22,7 +23,7 @@
     --banner-text: #6b4c00;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       color-scheme: dark;
       --page: #111111;
       --surface-1: #191919;
@@ -38,6 +39,22 @@
       --banner-bg: #3a2f10;
       --banner-text: #f3d68a;
     }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #111111;
+    --surface-1: #191919;
+    --border: #2e2e2e;
+    --grid: #262626;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --band: rgba(51, 140, 237, 0.16);
+    --reference: #bdbdbd;
+    --up: #f08a63;
+    --down: #4cc26a;
+    --banner-bg: #3a2f10;
+    --banner-text: #f3d68a;
   }
   * { box-sizing: border-box; }
   body {
