@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import os
+import re
 import smtplib
 import ssl
 from email.message import EmailMessage
@@ -12,6 +13,10 @@ import requests
 from .history import History
 
 TELEGRAM_API = "https://api.telegram.org/bot{token}/{method}"
+RESEND_API = "https://api.resend.com/emails"
+# Resend's shared test sender. It can only send to the address you signed up to Resend with,
+# which is exactly what we want here, and it needs no domain of your own.
+RESEND_FROM = "Flight Scanner <onboarding@resend.dev>"
 
 
 def esc(text) -> str:
@@ -29,6 +34,7 @@ class Notifier:
         self.smtp_host = os.environ.get("SMTP_HOST", "").strip()
         self.smtp_user = os.environ.get("SMTP_USER", "").strip()
         self.smtp_password = os.environ.get("SMTP_PASSWORD", "")
+        self.resend_key = os.environ.get("RESEND_API_KEY", "").strip()
         self.email_to = os.environ.get("EMAIL_TO", "").strip() or self.smtp_user
         self.sent_to: list[str] = []
 
@@ -37,7 +43,7 @@ class Notifier:
         out = []
         if self.tg_token:
             out.append("Telegram")
-        if self.smtp_host and self.smtp_user and self.smtp_password:
+        if (self.resend_key and self.email_to) or (self.smtp_host and self.smtp_user and self.smtp_password):
             out.append("email")
         return out
 
@@ -84,14 +90,51 @@ class Notifier:
             print(f"Telegram: could not send ({exc})")
 
     # --- Email --------------------------------------------------------------
+    @staticmethod
+    def _email_bodies(body_html: str) -> tuple[str, str]:
+        with_urls = re.sub(r'<a href="([^"]*)">([^<]*)</a>', r"\2: \1", body_html)
+        plain = html.unescape(re.sub(r"<[^>]+>", "", with_urls))
+        rich = (
+            "<html><body style='font-family:system-ui,sans-serif;font-size:15px;line-height:1.5'>"
+            + body_html.replace("\n", "<br>")
+            + "</body></html>"
+        )
+        return plain, rich
+
     def _email(self, subject: str, body_html: str) -> None:
+        if self.resend_key and self.email_to:
+            self._resend(subject, body_html)
+        else:
+            self._smtp(subject, body_html)
+
+    def _resend(self, subject: str, body_html: str) -> None:
+        plain, rich = self._email_bodies(body_html)
+        try:
+            resp = requests.post(
+                RESEND_API,
+                headers={"Authorization": f"Bearer {self.resend_key}"},
+                json={"from": RESEND_FROM, "to": [self.email_to], "subject": subject, "html": rich, "text": plain},
+                timeout=30,
+            )
+            if resp.status_code >= 300:
+                try:
+                    reason = resp.json().get("message", "")
+                except ValueError:
+                    reason = ""
+                print(f"Email: Resend refused it (HTTP {resp.status_code}) {reason}")
+                return
+            self.sent_to.append("email")
+        except requests.RequestException as exc:
+            print(f"Email: could not reach Resend ({exc.__class__.__name__})")
+
+    def _smtp(self, subject: str, body_html: str) -> None:
         msg = EmailMessage()
         msg["Subject"] = subject
         msg["From"] = self.smtp_user
         msg["To"] = self.email_to
-        plain = html.unescape(body_html.replace("<b>", "").replace("</b>", "").replace("<i>", "").replace("</i>", ""))
+        plain, rich = self._email_bodies(body_html)
         msg.set_content(plain)
-        msg.add_alternative(f"<html><body style='font-family:sans-serif'>{body_html.replace(chr(10), '<br>')}</body></html>", subtype="html")
+        msg.add_alternative(rich, subtype="html")
         port = int(os.environ.get("SMTP_PORT", "465"))
         try:
             if port == 465:

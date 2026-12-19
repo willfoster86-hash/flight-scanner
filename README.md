@@ -12,7 +12,8 @@ It runs on GitHub's computers for free, so nothing needs to stay switched on.
   you only hear again if the price drops further.
 - **Morning summary** with each route's cheapest fare, the change since yesterday,
   the lowest seen, your target, and what Google thinks is a normal price.
-- Every price is saved in `data/history.sqlite`, ready for charts later.
+- Every price is saved in `data/history.sqlite`, and the dashboard page
+  (`site/index.html`) is rebuilt after each check with a price chart per route.
 
 ## Changing what it watches
 
@@ -31,9 +32,25 @@ On GitHub: **Settings → Secrets and variables → Actions → New repository s
 | Name | What it is | Needed? |
 |---|---|---|
 | `SERPAPI_KEY` | Your key from serpapi.com → Dashboard → Your Private API Key | Yes |
+| `RESEND_API_KEY` | From resend.com → API Keys (for email alerts) | For email |
+| `EMAIL_TO` | The email address you signed up to Resend with | For email |
 | `TELEGRAM_BOT_TOKEN` | The token @BotFather gives you when you make a bot | For Telegram alerts |
 | `TELEGRAM_CHAT_ID` | Optional. Found automatically once you've messaged your bot | No |
-| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_TO` | Email account details (use an app password, not your main one). `SMTP_PORT` defaults to 465 | For email alerts |
+| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Instead of Resend: your own mail account's sending details (use an app password). `SMTP_PORT` defaults to 465 | No |
+
+### Email (about 3 minutes)
+
+Emails are sent through Resend, a free email service (3,000 emails a month), so
+your own email password is never needed.
+
+1. Sign up at resend.com with the email address you want alerts sent to.
+2. Go to **API Keys** → **Create API Key**, give it any name, and copy the key
+   (it starts with `re_`).
+3. Add it as the `RESEND_API_KEY` secret, and add your email address as the
+   `EMAIL_TO` secret.
+
+Alerts come from `onboarding@resend.dev`. The first one may land in junk; mark it
+"not junk" so later ones arrive in your inbox.
 
 ### Telegram bot (about 5 minutes)
 
@@ -56,8 +73,12 @@ scanner/config.py        reads watches.yaml
 scanner/sources/         price sources (serpapi = main, fast_flights = backup)
 scanner/history.py       SQLite price history
 scanner/deals.py         deal rules
-scanner/alerts.py        Telegram and email
+scanner/alerts.py        Telegram and email (Resend or SMTP)
+dashboard/               builds site/index.html from the history (template.html is the page)
 ```
+
+Preview the dashboard with made-up prices:
+`python -m dashboard.sample_history /tmp/s.sqlite && python -m dashboard.build --db /tmp/s.sqlite --out /tmp/site/index.html --sample-note`
 
 Try it without any keys: `python -m scanner.main --sample tests/fixtures/serpapi_lhr_tyo.json --summary always --dry-run`.
 Tests: `pip install -r requirements-dev.txt && pytest`.

@@ -114,3 +114,41 @@ def test_full_run_sends_deal(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "Deal: London Heathrow to Tokyo" in out and "£455" in out
     assert "at or below your target of £500" in out
+
+
+def test_email_via_resend(tmp_path, monkeypatch):
+    from scanner import alerts
+
+    sent = {}
+
+    class Resp:
+        status_code = 200
+
+    def fake_post(url, headers=None, json=None, timeout=None):
+        sent.update(url=url, headers=headers, json=json)
+        return Resp()
+
+    for k in ("TELEGRAM_BOT_TOKEN", "SMTP_HOST"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("RESEND_API_KEY", "re_test")
+    monkeypatch.setenv("EMAIL_TO", "me@example.com")
+    monkeypatch.setattr(alerts.requests, "post", fake_post)
+    n = alerts.Notifier(History(tmp_path / "h.sqlite"))
+    assert n.channels == ["email"]
+    n.send("Subject", '<b>£480</b>\n<a href="https://g.co/x?a=1&amp;b=2">Google Flights</a>')
+    assert n.sent_to == ["email"]
+    assert sent["url"] == alerts.RESEND_API and sent["json"]["to"] == ["me@example.com"]
+    assert "Google Flights: https://g.co/x?a=1&b=2" in sent["json"]["text"]
+    assert "<br>" in sent["json"]["html"]
+
+
+def test_dashboard_builds(tmp_path):
+    from dashboard import build, sample_history
+
+    db = tmp_path / "s.sqlite"
+    sample_history.make(str(db), days=5)
+    out = build.build(ROOT / "watches.yaml", db, tmp_path / "index.html", sample_note=True)
+    html = out.read_text()
+    assert "/*__DATA__*/null" not in html
+    data = json.loads(html.split("const DATA = ", 1)[1].split(";\n", 1)[0])
+    assert data["sample"] is True and len(data["routes"][0]["points"]) == 10

@@ -37,6 +37,7 @@ jobs:
           SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
@@ -44,12 +45,16 @@ jobs:
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
         run: python -m scanner.main --summary ${{ (github.event_name == 'workflow_dispatch' && inputs.send_summary) && 'always' || 'auto' }}
 
-      - name: Save price history
+      - name: Update the dashboard page
+        if: always()
+        run: python -m dashboard.build
+
+      - name: Save price history and dashboard
         if: always()
         run: |
           git config user.name "flight-scanner-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/history.sqlite
+          git add data/history.sqlite site/index.html
           if git diff --cached --quiet; then
             echo "No new prices to save."
           else
