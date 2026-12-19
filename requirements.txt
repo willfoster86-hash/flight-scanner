@@ -1,0 +1,5 @@
+requests>=2.31
+PyYAML>=6.0
+# Backup source (only used if SerpApi fails). Scrapes Google Flights directly.
+fast-flights==3.1.0
+typing_extensions  # needed by fast-flights but not listed by it

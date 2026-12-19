@@ -1,0 +1,218 @@
+"""Runs one check of every route in watches.yaml.
+
+    python -m scanner.main                 normal run (what GitHub runs)
+    python -m scanner.main --dry-run       print messages instead of sending them
+    python -m scanner.main --sample FILE   use a saved SerpApi reply instead of searching
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import sys
+from dataclasses import dataclass
+from zoneinfo import ZoneInfo
+
+from . import config, deals, sources
+from .alerts import Notifier, esc
+from .history import History
+from .models import SearchResult, SourceError
+from .sources import serpapi
+
+SYMBOLS = {"GBP": "£", "EUR": "€", "USD": "$", "JPY": "¥"}
+
+
+@dataclass
+class RouteOutcome:
+    watch: config.Watch
+    result: SearchResult | None = None
+    verdict: deals.Verdict | None = None
+    previous: int | None = None
+    lowest: int | None = None
+    problem: str | None = None
+
+
+def money(amount, sym: str) -> str:
+    return f"{sym}{amount:,.0f}"
+
+
+def link(url: str, text: str) -> str:
+    return f'<a href="{esc(url).replace(chr(34), "&quot;")}">{esc(text)}</a>' if url else ""
+
+
+def google_line(r: SearchResult, sym: str) -> str:
+    if r.google_typical_low and r.google_typical_high:
+        level = f", and today's price is <b>{esc(r.google_price_level)}</b>" if r.google_price_level else ""
+        return f"Google says the usual price is {money(r.google_typical_low, sym)}–{money(r.google_typical_high, sym)}{level}"
+    return ""
+
+
+def deal_message(o: RouteOutcome, sym: str) -> tuple[str, str]:
+    w, r, v = o.watch, o.result, o.verdict
+    best = r.cheapest
+    trip = "return" if w.return_date else "one way"
+    lines = [
+        f"✈️ <b>Deal: {esc(w.name)}</b>",
+        f"<b>{money(best.price, sym)}</b> {trip}, {esc(w.cabin.replace('_', ' '))}",
+        "Why: " + esc("; ".join(v.reasons)),
+        "Flight: " + esc(best.describe()),
+        "Dates: " + esc(w.dates_text),
+    ]
+    g = google_line(r, sym)
+    if g:
+        lines.append(g)
+    if r.search_url:
+        lines.append(link(r.search_url, "Open in Google Flights to book"))
+    return f"Flight deal: {w.name} {money(best.price, sym)}", "\n".join(lines)
+
+
+def summary_message(outcomes: list[RouteOutcome], sym: str, today: dt.date, used: int, limit: int) -> tuple[str, str]:
+    lines = [f"☀️ <b>Flight prices, {today.strftime('%a %d %b')}</b>"]
+    for o in outcomes:
+        w = o.watch
+        lines.append("")
+        lines.append(f"<b>{esc(w.name)}</b> ({esc(w.dates_text)})")
+        best = o.result.cheapest if o.result else None
+        if o.problem or not best:
+            lines.append(esc(o.problem or "No flights found today."))
+            continue
+        change = ""
+        if o.previous is not None:
+            diff = best.price - o.previous
+            change = " (no change)" if diff == 0 else f" ({'▲' if diff > 0 else '▼'}{money(abs(diff), sym)} since yesterday)"
+        lines.append(f"Today: <b>{money(best.price, sym)}</b>{change}")
+        lines.append(esc(best.describe()))
+        extra = []
+        if o.lowest is not None:
+            extra.append(f"Lowest seen: {money(o.lowest, sym)}")
+        if w.target_price:
+            gap = best.price - w.target_price
+            extra.append(f"Target: {money(w.target_price, sym)}" + (f" ({money(gap, sym)} to go)" if gap > 0 else " ✅"))
+        if extra:
+            lines.append(" · ".join(extra))
+        g = google_line(o.result, sym)
+        if g:
+            lines.append(g)
+        if o.result.search_url:
+            lines.append(link(o.result.search_url, "Google Flights"))
+    lines.append("")
+    lines.append(f"<i>SerpApi searches this month: {used} of {limit}</i>")
+    return f"Flight prices {today.strftime('%d %b')}", "\n".join(lines)
+
+
+def run(args) -> int:
+    settings, watches = config.load(args.config)
+    tz = ZoneInfo(settings.timezone)
+    now = dt.datetime.now(dt.timezone.utc)
+    today = now.astimezone(tz).date()
+    start_of_today = dt.datetime.combine(today, dt.time(), tz)
+    sym = SYMBOLS.get(settings.currency, settings.currency + " ")
+
+    history = History(args.db)
+    notifier = Notifier(history, dry_run=args.dry_run)
+    print(f"Alerts go to: {', '.join(notifier.channels) or 'nowhere yet (no Telegram or email secrets set)'}")
+
+    outcomes: list[RouteOutcome] = []
+    failures = attempted = 0
+    for w in watches:
+        if not w.enabled:
+            continue
+        o = RouteOutcome(w)
+        outcomes.append(o)
+        if w.depart < today:
+            o.problem = "Departure date has passed; update or remove this route in watches.yaml."
+            continue
+
+        attempted += 1
+        # Get prices: saved sample, main source, then backup source
+        result = None
+        if args.sample:
+            with open(args.sample) as fh:
+                result = serpapi.parse(json.load(fh))
+            result.source = "sample"
+        else:
+            order = [args.source or settings.source]
+            if settings.backup_source and settings.backup_source not in order:
+                order.append(settings.backup_source)
+            for name in order:
+                if name in sources.METERED:
+                    used = history.metered_searches_in_month(sources.METERED, now)
+                    if used >= settings.monthly_search_limit:
+                        print(f"{w.name}: skipping {name}, monthly limit of {settings.monthly_search_limit} reached")
+                        continue
+                try:
+                    print(f"{w.name}: searching with {name}...")
+                    result = sources.get(name)(w, settings)
+                    break
+                except SourceError as exc:
+                    print(f"{w.name}: {name} failed: {exc}")
+        if result is None:
+            o.problem = "Couldn't get prices this time (see the GitHub run log)."
+            failures += 1
+            continue
+
+        o.result = result
+        o.previous = history.latest_before(w.id, start_of_today)
+        own_30d = history.prices_since(w.id, now - dt.timedelta(days=30))
+        if result.source != "sample":
+            history.record(w.id, result, settings.currency, now)
+        o.lowest = history.lowest_ever(w.id)
+
+        best = result.cheapest
+        if not best:
+            print(f"{w.name}: no flights found")
+            continue
+        print(f"{w.name}: cheapest {money(best.price, sym)} — {best.describe()} ({len(result.offers)} options)")
+
+        o.verdict = deals.evaluate(
+            price=best.price,
+            target=w.target_price,
+            drop_percent=w.drop_percent,
+            own_prices_30d=own_30d,
+            google_history=result.google_price_history,
+            last_alert_price=history.last_alert_price(w.id),
+            currency_symbol=sym,
+        )
+        if o.verdict.should_alert:
+            notifier.send(*deal_message(o, sym))
+            if not args.dry_run and result.source != "sample":
+                history.set_alert(w.id, best.price, now)
+        elif not o.verdict.is_deal and result.source != "sample":
+            history.clear_alert(w.id)   # price went back up, so a later dip alerts again
+
+    # Daily summary with the morning check (or whenever asked for)
+    used = history.metered_searches_in_month(sources.METERED, now)
+    local_hour = now.astimezone(tz).hour
+    already = history.get_meta("last_summary_date") == today.isoformat()
+    want = args.summary == "always" or (
+        args.summary == "auto" and settings.daily_summary and local_hour < 12 and not already
+    )
+    if want and outcomes:
+        notifier.send(*summary_message(outcomes, sym, today, used, settings.monthly_search_limit))
+        if not args.dry_run:
+            history.set_meta("last_summary_date", today.isoformat())
+
+    history.close()
+    if notifier.sent_to:
+        print(f"Sent messages to: {', '.join(sorted(set(notifier.sent_to)))}")
+    # Show the GitHub run as failed only if every search failed
+    return 1 if attempted and failures == attempted else 0
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description="Check flight prices for every route in watches.yaml")
+    p.add_argument("--config", default="watches.yaml")
+    p.add_argument("--db", default="data/history.sqlite")
+    p.add_argument("--dry-run", action="store_true", help="print messages instead of sending them")
+    p.add_argument("--summary", choices=["auto", "always", "never"], default="auto")
+    p.add_argument("--source", help="use this price source instead of the one in watches.yaml")
+    p.add_argument("--sample", help="use a saved SerpApi JSON reply instead of searching (for testing)")
+    try:
+        return run(p.parse_args(argv))
+    except config.ConfigError as exc:
+        print(f"There is a problem in watches.yaml: {exc}")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
