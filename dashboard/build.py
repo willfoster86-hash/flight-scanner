@@ -14,25 +14,41 @@ from pathlib import Path
 from dataclasses import asdict, fields
 
 from scanner import config, preferences
+from scanner.history import History
 from scanner.models import Offer
+
+from .links import google_flights_link
 
 TEMPLATE = Path(__file__).with_name("template.html")
 
 
-def ranked_options(w: config.Watch, offers_json: str | None) -> list[dict]:
+def ranked_options(w: config.Watch, offers_json: str | None, currency: str = "GBP") -> list[dict]:
     known = {f.name for f in fields(Offer)}
     offers = [Offer(**{k: v for k, v in o.items() if k in known}) for o in json.loads(offers_json or "[]")]
     out = []
     for o in preferences.rank(offers, w.prefer_direct, w.prefer_alliances)[: w.summary_options]:
         d = asdict(o)
         d["tags"] = preferences.tags(o, w.prefer_alliances)
+        d["stops_text"] = o.stops_text
+        d["link"] = google_flights_link(w, o, currency)
         out.append(d)
     return out
 
 
-def route_data(db: sqlite3.Connection, w: config.Watch) -> dict:
+def google_history(rows) -> list[dict]:
+    """Google's daily prices from every check, merged (the latest check wins for each day)."""
+    by_day = {}
+    for row in rows:
+        for ts, price in json.loads(row[6] or "[]"):
+            day = dt.datetime.fromtimestamp(ts, dt.timezone.utc).date().isoformat()
+            by_day[day] = price
+    return [{"t": f"{day}T12:00:00Z", "p": p} for day, p in sorted(by_day.items())]
+
+
+def route_data(db: sqlite3.Connection, w: config.Watch, currency: str = "GBP") -> dict:
     rows = db.execute(
-        "SELECT searched_at, cheapest, google_typical_low, google_typical_high, google_price_level, offers_json"
+        "SELECT searched_at, cheapest, google_typical_low, google_typical_high, google_price_level, offers_json,"
+        " google_history_json"
         " FROM searches WHERE watch_id=? ORDER BY searched_at",
         (w.id,),
     ).fetchall()
@@ -48,16 +64,17 @@ def route_data(db: sqlite3.Connection, w: config.Watch) -> dict:
         "points": points,
         "typical": [latest[2], latest[3]] if latest and latest[2] else None,
         "level": latest[4] if latest else None,
-        "options": ranked_options(w, latest[5] if latest else None),
+        "options": ranked_options(w, latest[5] if latest else None, currency),
+        "google": google_history(rows),
         "preferences": (["direct"] if w.prefer_direct else []) + [a.lower().replace("_", " ") for a in w.prefer_alliances],
     }
 
 
 def build(config_path="watches.yaml", db_path="data/history.sqlite", out="site/index.html", sample_note=False) -> Path:
     settings, watches = config.load(config_path)
-    db = sqlite3.connect(db_path)
+    db = History(db_path).db   # opening it also upgrades older history files
     try:
-        routes = [route_data(db, w) for w in watches if w.enabled]
+        routes = [route_data(db, w, settings.currency) for w in watches if w.enabled]
     finally:
         db.close()
     payload = {

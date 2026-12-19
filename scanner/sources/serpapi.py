@@ -56,6 +56,8 @@ def _offer(item: dict) -> Offer | None:
         stops=len(item.get("layovers") or []),
         stop_airports=[lay.get("id", "") for lay in item.get("layovers") or [] if lay.get("id")],
         flight_numbers=[leg.get("flight_number", "") for leg in legs if leg.get("flight_number")],
+        layover_minutes=[int(lay.get("duration") or 0) for lay in item.get("layovers") or [] if lay.get("id")],
+        aircraft=[leg.get("airplane", "") for leg in legs if leg.get("airplane")],
         duration_minutes=int(item.get("total_duration") or 0),
     )
 
@@ -75,9 +77,10 @@ def parse(data: dict) -> SearchResult:
     if len(typical) == 2:
         result.google_typical_low, result.google_typical_high = typical
     result.google_price_level = insights.get("price_level")
-    result.google_price_history = [
-        int(p[1]) for p in insights.get("price_history") or [] if isinstance(p, list) and len(p) == 2
+    result.google_price_points = [
+        [int(p[0]), int(p[1])] for p in insights.get("price_history") or [] if isinstance(p, list) and len(p) == 2
     ]
+    result.google_price_history = [p[1] for p in result.google_price_points]
     return result
 
 

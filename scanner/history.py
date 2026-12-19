@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS searches (
     google_typical_low INTEGER,
     google_typical_high INTEGER,
     google_price_level TEXT,
-    offers_json TEXT
+    offers_json TEXT,
+    google_history_json TEXT            -- Google's recent daily prices: [[unix time, price], ...]
 );
 CREATE INDEX IF NOT EXISTS searches_watch ON searches(watch_id, searched_at);
 CREATE TABLE IF NOT EXISTS alerts (
@@ -42,6 +43,10 @@ class History:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path))
         self.db.executescript(SCHEMA)
+        # Older history files don't have this column yet
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(searches)")}
+        if "google_history_json" not in cols:
+            self.db.execute("ALTER TABLE searches ADD COLUMN google_history_json TEXT")
 
     def close(self):
         self.db.commit()
@@ -53,12 +58,13 @@ class History:
         offers = sorted(result.offers, key=lambda o: o.price)[:40]
         self.db.execute(
             "INSERT INTO searches (watch_id, searched_at, source, cheapest, currency, google_lowest,"
-            " google_typical_low, google_typical_high, google_price_level, offers_json)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            " google_typical_low, google_typical_high, google_price_level, offers_json, google_history_json)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (
                 watch_id, _iso(when), result.source, cheapest.price if cheapest else None, currency,
                 result.google_lowest, result.google_typical_low, result.google_typical_high,
                 result.google_price_level, json.dumps([asdict(o) for o in offers]),
+                json.dumps(result.google_price_points) if result.google_price_points else None,
             ),
         )
         self.db.commit()

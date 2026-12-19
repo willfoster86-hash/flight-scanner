@@ -18,12 +18,20 @@ class Offer:
     duration_minutes: int = 0
     stop_airports: list[str] = field(default_factory=list)
     flight_numbers: list[str] = field(default_factory=list)
+    layover_minutes: list[int] = field(default_factory=list)   # one per stop
+    aircraft: list[str] = field(default_factory=list)          # one per flight
 
     @property
     def stops_text(self) -> str:
         if self.stops == 0:
             return "direct"
-        via = f" via {', '.join(self.stop_airports)}" if self.stop_airports else ""
+        via = ""
+        if self.stop_airports:
+            parts = []
+            for i, airport in enumerate(self.stop_airports):
+                wait = self.layover_minutes[i] if i < len(self.layover_minutes) else 0
+                parts.append(f"{airport} ({wait // 60}h{wait % 60:02d})" if wait else airport)
+            via = " via " + ", ".join(parts)
         return f"{self.stops} stop" + ("s" if self.stops > 1 else "") + via
 
     @property
@@ -51,6 +59,7 @@ class SearchResult:
     google_typical_high: int | None = None
     google_price_level: str | None = None          # "low", "typical", "high"
     google_price_history: list[int] = field(default_factory=list)  # recent daily prices
+    google_price_points: list[list[int]] = field(default_factory=list)  # [unix time, price] pairs
 
     @property
     def cheapest(self) -> Offer | None:

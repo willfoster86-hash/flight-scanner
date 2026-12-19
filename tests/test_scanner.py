@@ -188,3 +188,41 @@ def test_google_short_airline_names_count_as_oneworld():
 
     assert preferences.tags(Offer(price=1, airlines=["JAL"], stops=0), ["ONEWORLD"]) == ["direct", "oneworld"]
     assert not preferences.in_alliance("ANA", "ONEWORLD")
+
+
+def test_layovers_planes_and_google_history_are_kept(tmp_path):
+    data = json.loads(FIXTURE.read_text())
+    data["best_flights"][1]["flights"][0]["airplane"] = "Airbus A350"
+    r = serpapi.parse(data)
+    finnair = r.cheapest
+    assert finnair.layover_minutes == [165] and "via HEL (2h45)" in finnair.stops_text
+    assert finnair.aircraft == ["Airbus A350"]
+    assert r.google_price_points[0] == [1765000000, 820]
+    h = History(tmp_path / "h.sqlite")
+    h.record("w", r, "GBP", dt.datetime(2027, 1, 5, tzinfo=dt.timezone.utc))
+    row = h.db.execute("SELECT google_history_json FROM searches").fetchone()
+    assert json.loads(row[0])[-1] == [1765345600, 812]
+
+
+def test_old_history_file_is_upgraded(tmp_path):
+    import sqlite3
+    db = tmp_path / "old.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE searches (id INTEGER PRIMARY KEY, watch_id TEXT NOT NULL, searched_at TEXT NOT NULL,"
+                " source TEXT NOT NULL, cheapest INTEGER, currency TEXT, google_lowest INTEGER, google_typical_low INTEGER,"
+                " google_typical_high INTEGER, google_price_level TEXT, offers_json TEXT)")
+    con.commit(); con.close()
+    h = History(db)
+    cols = {r[1] for r in h.db.execute("PRAGMA table_info(searches)")}
+    assert "google_history_json" in cols
+
+
+def test_dashboard_option_links_use_no_searches():
+    from dashboard import links
+    from scanner.models import Offer
+
+    settings, watches = config.load(ROOT / "watches.yaml")
+    o = Offer(price=1480, airlines=["British Airways"], from_airport="LHR", to_airport="HND", stops=0, flight_numbers=["BA 5"])
+    assert links.airline_codes(o) == ["BA"]
+    url = links.google_flights_link(watches[0], o, "GBP")
+    assert url.startswith("https://www.google.com/travel/flights/search?tfs=") and "curr=GBP" in url
