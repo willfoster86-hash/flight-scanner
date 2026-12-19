@@ -30,7 +30,8 @@ class Notifier:
         self.history = history
         self.dry_run = dry_run
         self.tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
-        self.tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip() or (history.get_meta("telegram_chat_id") or "")
+        self.tg_chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+        self.tg_chat_found = False
         self.smtp_host = os.environ.get("SMTP_HOST", "").strip()
         self.smtp_user = os.environ.get("SMTP_USER", "").strip()
         self.smtp_password = os.environ.get("SMTP_PASSWORD", "")
@@ -66,15 +67,20 @@ class Notifier:
         return data["result"]
 
     def find_telegram_chat(self) -> str | None:
-        """Finds your chat number from the last message you sent the bot, and remembers it."""
+        """Finds your chat from the last message you sent the bot.
+
+        The chat number is not saved or printed, because this project's files and
+        run logs are public. The first message tells you the number instead, so
+        you can store it as the TELEGRAM_CHAT_ID secret.
+        """
         updates = self._tg("getUpdates", limit=100)
         for upd in reversed(updates):
             msg = upd.get("message") or upd.get("my_chat_member") or {}
             chat = msg.get("chat") or {}
             if chat.get("id"):
                 self.tg_chat = str(chat["id"])
-                self.history.set_meta("telegram_chat_id", self.tg_chat)
-                print(f"Found Telegram chat {self.tg_chat} and saved it.")
+                self.tg_chat_found = True
+                print("Found your Telegram chat.")
                 return self.tg_chat
         return None
 
@@ -83,6 +89,9 @@ class Notifier:
             if not self.tg_chat and not self.find_telegram_chat():
                 print("Telegram: no chat found yet. Open your bot in Telegram and send it any message, then run again.")
                 return
+            if self.tg_chat_found:
+                body_html += (f"\n\n<i>Setup tip: add a GitHub secret named TELEGRAM_CHAT_ID with the value "
+                              f"{esc(self.tg_chat)} so I can always find this chat.</i>")
             self._tg("sendMessage", chat_id=self.tg_chat, text=body_html[:4000],
                      parse_mode="HTML", disable_web_page_preview=True)
             self.sent_to.append("Telegram")

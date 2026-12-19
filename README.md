@@ -12,8 +12,12 @@ It runs on GitHub's computers for free, so nothing needs to stay switched on.
   you only hear again if the price drops further.
 - **Morning summary** with each route's cheapest fare, the change since yesterday,
   the lowest seen, your target, and what Google thinks is a normal price.
-- Every price is saved in `data/history.sqlite`, and the dashboard page
-  (`site/index.html`) is rebuilt after each check with a price chart per route.
+- Every price is saved in `data/history.sqlite`, and the dashboard page is rebuilt
+  after each check and published at
+  https://willfoster86-hash.github.io/flight-scanner/
+
+This project is public, so anyone can see the routes and prices it watches.
+Keys and passwords stay hidden in GitHub's secrets store.
 
 ## Changing what it watches
 
@@ -35,7 +39,7 @@ On GitHub: **Settings → Secrets and variables → Actions → New repository s
 | `RESEND_API_KEY` | From resend.com → API Keys (for email alerts) | For email |
 | `EMAIL_TO` | The email address you signed up to Resend with | For email |
 | `TELEGRAM_BOT_TOKEN` | The token @BotFather gives you when you make a bot | For Telegram alerts |
-| `TELEGRAM_CHAT_ID` | Optional. Found automatically once you've messaged your bot | No |
+| `TELEGRAM_CHAT_ID` | Your chat number. The first Telegram message tells you what to put here | After the first message |
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD` | Instead of Resend: your own mail account's sending details (use an app password). `SMTP_PORT` defaults to 465 | No |
 
 ### Email (about 3 minutes)
@@ -58,7 +62,8 @@ Alerts come from `onboarding@resend.dev`. The first one may land in junk; mark i
 2. Pick a name and a username ending in `bot`. BotFather replies with a token.
 3. Add the token as the `TELEGRAM_BOT_TOKEN` secret.
 4. Open your new bot and send it any message (e.g. "hi"), so it can reply to you.
-   The scanner finds your chat by itself on its next run.
+   The scanner finds your chat on its next run, and its first message tells you
+   a number to save as the `TELEGRAM_CHAT_ID` secret.
 
 ## Running a check now
 
