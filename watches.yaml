@@ -26,9 +26,24 @@ watches:
     adults: 1
     airlines: []         # empty = any airline. Examples: [BA, JL] or [ONEWORLD]
     max_stops: any       # any, 0 (direct only), 1 or 2
-    target_price: 500    # alert me when the return fare is at or below this
+    target_price: 800    # alert me when the return fare is at or below this
     drop_percent: 20     # also alert when the price is 20% under its 30-day average
     # How options are listed in the summary: your preferences first, then by price.
     prefer_direct: true
     prefer_alliance: [ONEWORLD]   # or [] for no preference
     summary_options: 5            # how many options to list
+
+  - name: London Heathrow to Osaka
+    from: LHR
+    to: [KIX]            # Osaka Kansai (Osaka's international airport)
+    depart: 2027-10-14
+    return: 2027-10-30
+    cabin: economy
+    adults: 1
+    airlines: []
+    max_stops: any
+    target_price: 800
+    drop_percent: 20
+    prefer_direct: true
+    prefer_alliance: [ONEWORLD]
+    summary_options: 5
