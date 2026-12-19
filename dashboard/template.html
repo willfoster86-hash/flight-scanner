@@ -311,7 +311,9 @@ function drawChart(host, tip, r, s) {
     over.length ? `<span><i style="background:var(--series-3)"></i>Cheapest overall</span>` : ""
   }${
     goog.length ? `<span><i style="background:var(--series-2)"></i>Google's price history</span>` : ""
-  }<span><i class="dash"></i>Your target</span></div>`;
+  }<span><i class="dash"></i>Your target</span>${
+    goog.length ? "" : `<span>Google doesn't publish a price history for this route, so the line shows our own checks only.</span>`
+  }</div>`;
   host.innerHTML = legend + svg;
 
   const el = host.querySelector("svg"), cross = el.querySelector(".cross"), hit = el.querySelector(".hit");
