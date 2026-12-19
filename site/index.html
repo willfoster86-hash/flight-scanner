@@ -15,7 +15,8 @@
     --text-primary: #191919;
     --text-secondary: #666666;
     --series-1: #257de0;
-    --band: rgba(37, 125, 224, 0.10);
+    --series-2: #f47230;
+    --band: rgba(0, 0, 0, 0.05);
     --reference: #555555;
     --up: #b4411c;
     --down: #0f7a2a;
@@ -32,7 +33,8 @@
       --text-primary: #efefef;
       --text-secondary: #9c9c9c;
       --series-1: #338ced;
-      --band: rgba(51, 140, 237, 0.16);
+      --series-2: #e76624;
+      --band: rgba(255, 255, 255, 0.07);
       --reference: #bdbdbd;
       --up: #f08a63;
       --down: #4cc26a;
@@ -49,7 +51,8 @@
     --text-primary: #efefef;
     --text-secondary: #9c9c9c;
     --series-1: #338ced;
-    --band: rgba(51, 140, 237, 0.16);
+    --series-2: #e76624;
+    --band: rgba(255, 255, 255, 0.07);
     --reference: #bdbdbd;
     --up: #f08a63;
     --down: #4cc26a;
@@ -94,11 +97,17 @@
     opacity: 0; transition: opacity .1s;
   }
   .tip b { font-size: 14px; color: var(--text-primary); }
+  .tip-day { color: var(--text-secondary); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-secondary); margin: 0 0 6px; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+  .legend i.dash { background: repeating-linear-gradient(90deg, var(--reference) 0 5px, transparent 5px 8px); }
   .empty { color: var(--text-secondary); padding: 26px 0; text-align: center; font-size: 14px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 6px 6px 6px 0; border-bottom: 1px solid var(--border); }
   td { padding: 7px 6px 7px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
   td.num, th.num { text-align: right; padding-right: 0; }
+  a.gf { font-size: 13px; color: var(--series-1); text-decoration: none; font-weight: 550; }
+  a.gf:hover { text-decoration: underline; }
   .tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); margin-left: 4px; }
   @media (max-width: 600px) {
     .stack thead { display: none; }
@@ -126,7 +135,7 @@
 </main>
 
 <script>
-const DATA = {"currency": "GBP", "updated": "2026-12-19T17:23:38Z", "timezone": "Europe/London", "sample": false, "routes": [{"name": "London Heathrow to Tokyo", "route": "LHR \u2192 HND/NRT", "dates": "14 Oct 2027 \u2013 30 Oct 2027", "cabin": "economy", "target": 800, "dropPercent": 20.0, "points": [{"t": "2026-12-19T16:37:44Z", "p": 1037}, {"t": "2026-12-19T16:39:31Z", "p": 1037}, {"t": "2026-12-19T16:54:08Z", "p": 1037}, {"t": "2026-12-19T17:02:29Z", "p": 1037}, {"t": "2026-12-19T17:23:37Z", "p": 1037}], "typical": [770, 1150], "level": "typical", "options": [{"price": 1480, "airlines": ["British Airways"], "depart_time": "2027-10-14 13:15", "arrive_time": "2027-10-15 10:55", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 820, "stop_airports": [], "flight_numbers": ["BA 5"], "tags": ["direct", "oneworld"]}, {"price": 1529, "airlines": ["British Airways"], "depart_time": "2027-10-14 09:25", "arrive_time": "2027-10-15 07:00", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 815, "stop_airports": [], "flight_numbers": ["BA 7"], "tags": ["direct", "oneworld"]}, {"price": 1792, "airlines": ["JAL"], "depart_time": "2027-10-14 09:10", "arrive_time": "2027-10-15 06:45", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 815, "stop_airports": [], "flight_numbers": ["JL 42"], "tags": ["direct", "oneworld"]}, {"price": 1892, "airlines": ["JAL"], "depart_time": "2027-10-14 19:20", "arrive_time": "2027-10-15 17:20", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 840, "stop_airports": [], "flight_numbers": ["JL 44"], "tags": ["direct", "oneworld"]}, {"price": 8128, "airlines": ["ANA"], "depart_time": "2027-10-14 19:00", "arrive_time": "2027-10-15 17:15", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 855, "stop_airports": [], "flight_numbers": ["NH 212"], "tags": ["direct"]}], "preferences": ["direct", "oneworld"]}, {"name": "London Heathrow to Osaka", "route": "LHR \u2192 KIX", "dates": "14 Oct 2027 \u2013 30 Oct 2027", "cabin": "economy", "target": 800, "dropPercent": 20.0, "points": [{"t": "2026-12-19T17:02:29Z", "p": 909}, {"t": "2026-12-19T17:23:37Z", "p": 909}], "typical": null, "level": null, "options": [{"price": 1185, "airlines": ["Cathay Pacific", "Cathay Pacific"], "depart_time": "2027-10-14 12:20", "arrive_time": "2027-10-15 18:05", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 1305, "stop_airports": ["HKG"], "flight_numbers": ["CX 252", "CX 598"], "tags": ["oneworld"]}, {"price": 1215, "airlines": ["Cathay Pacific", "Cathay Pacific"], "depart_time": "2027-10-14 12:20", "arrive_time": "2027-10-15 15:10", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 1130, "stop_airports": ["HKG"], "flight_numbers": ["CX 252", "CX 506"], "tags": ["oneworld"]}, {"price": 1215, "airlines": ["Cathay Pacific", "Cathay Pacific"], "depart_time": "2027-10-14 18:20", "arrive_time": "2027-10-15 21:15", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 1135, "stop_airports": ["HKG"], "flight_numbers": ["CX 250", "CX 502"], "tags": ["oneworld"]}, {"price": 909, "airlines": ["Vietnam Airlines", "Vietnam Airlines"], "depart_time": "2027-10-14 19:10", "arrive_time": "2027-10-16 07:20", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 1690, "stop_airports": ["SGN"], "flight_numbers": ["VN 50", "VN 320"], "tags": []}, {"price": 962, "airlines": ["China Eastern", "China Eastern"], "depart_time": "2027-10-14 21:20", "arrive_time": "2027-10-15 21:00", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 940, "stop_airports": ["PVG"], "flight_numbers": ["MU 552", "MU 729"], "tags": []}], "preferences": ["direct", "oneworld"]}]};
+const DATA = {"currency": "GBP", "updated": "2026-12-19T17:41:54Z", "timezone": "Europe/London", "sample": false, "routes": [{"name": "London Heathrow to Tokyo", "route": "LHR \u2192 HND/NRT", "dates": "14 Oct 2027 \u2013 30 Oct 2027", "cabin": "economy", "target": 800, "dropPercent": 20.0, "points": [{"t": "2026-12-19T16:37:44Z", "p": 1037}, {"t": "2026-12-19T16:39:31Z", "p": 1037}, {"t": "2026-12-19T16:54:08Z", "p": 1037}, {"t": "2026-12-19T17:02:29Z", "p": 1037}, {"t": "2026-12-19T17:23:37Z", "p": 1037}, {"t": "2026-12-19T17:41:52Z", "p": 1037}], "typical": [770, 1150], "level": "typical", "options": [{"price": 1480, "airlines": ["British Airways"], "depart_time": "2027-10-14 13:15", "arrive_time": "2027-10-15 10:55", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 820, "stop_airports": [], "flight_numbers": ["BA 5"], "layover_minutes": [], "aircraft": ["Airbus A350"], "tags": ["direct", "oneworld"], "stops_text": "direct", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoADICQkFqBRIDTEhScgUSA0hORBogEgoyMDI3LTEwLTMwKAAyAkJBagUSA0hORHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}, {"price": 1529, "airlines": ["British Airways"], "depart_time": "2027-10-14 09:25", "arrive_time": "2027-10-15 07:00", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 815, "stop_airports": [], "flight_numbers": ["BA 7"], "layover_minutes": [], "aircraft": ["Airbus A350"], "tags": ["direct", "oneworld"], "stops_text": "direct", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoADICQkFqBRIDTEhScgUSA0hORBogEgoyMDI3LTEwLTMwKAAyAkJBagUSA0hORHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}, {"price": 1792, "airlines": ["JAL"], "depart_time": "2027-10-14 09:10", "arrive_time": "2027-10-15 06:45", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 815, "stop_airports": [], "flight_numbers": ["JL 42"], "layover_minutes": [], "aircraft": ["Boeing 787"], "tags": ["direct", "oneworld"], "stops_text": "direct", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoADICSkxqBRIDTEhScgUSA0hORBogEgoyMDI3LTEwLTMwKAAyAkpMagUSA0hORHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}, {"price": 1892, "airlines": ["JAL"], "depart_time": "2027-10-14 19:20", "arrive_time": "2027-10-15 17:20", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 840, "stop_airports": [], "flight_numbers": ["JL 44"], "layover_minutes": [], "aircraft": ["Airbus A350"], "tags": ["direct", "oneworld"], "stops_text": "direct", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoADICSkxqBRIDTEhScgUSA0hORBogEgoyMDI3LTEwLTMwKAAyAkpMagUSA0hORHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}, {"price": 1673, "airlines": ["ANA"], "depart_time": "2027-10-14 19:00", "arrive_time": "2027-10-15 17:15", "from_airport": "LHR", "to_airport": "HND", "stops": 0, "duration_minutes": 855, "stop_airports": [], "flight_numbers": ["NH 212"], "layover_minutes": [], "aircraft": ["Boeing 777"], "tags": ["direct"], "stops_text": "direct", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoADICTkhqBRIDTEhScgUSA0hORBogEgoyMDI3LTEwLTMwKAAyAk5IagUSA0hORHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}], "google": [{"t": "2026-11-19T12:00:00Z", "p": 980}, {"t": "2026-11-20T12:00:00Z", "p": 980}, {"t": "2026-11-21T12:00:00Z", "p": 1004}, {"t": "2026-11-22T12:00:00Z", "p": 1004}, {"t": "2026-11-23T12:00:00Z", "p": 948}, {"t": "2026-11-24T12:00:00Z", "p": 948}, {"t": "2026-11-25T12:00:00Z", "p": 917}, {"t": "2026-11-26T12:00:00Z", "p": 917}, {"t": "2026-11-27T12:00:00Z", "p": 1026}, {"t": "2026-11-28T12:00:00Z", "p": 1026}, {"t": "2026-11-29T12:00:00Z", "p": 1026}, {"t": "2026-11-30T12:00:00Z", "p": 978}, {"t": "2026-12-01T12:00:00Z", "p": 915}, {"t": "2026-12-02T12:00:00Z", "p": 955}, {"t": "2026-12-03T12:00:00Z", "p": 981}, {"t": "2026-12-04T12:00:00Z", "p": 944}, {"t": "2026-12-05T12:00:00Z", "p": 981}, {"t": "2026-12-06T12:00:00Z", "p": 981}, {"t": "2026-12-07T12:00:00Z", "p": 981}, {"t": "2026-12-08T12:00:00Z", "p": 981}, {"t": "2026-12-09T12:00:00Z", "p": 981}, {"t": "2026-12-10T12:00:00Z", "p": 981}, {"t": "2026-12-11T12:00:00Z", "p": 951}, {"t": "2026-12-12T12:00:00Z", "p": 1023}, {"t": "2026-12-13T12:00:00Z", "p": 980}, {"t": "2026-12-14T12:00:00Z", "p": 980}, {"t": "2026-12-15T12:00:00Z", "p": 980}, {"t": "2026-12-16T12:00:00Z", "p": 980}, {"t": "2026-12-17T12:00:00Z", "p": 980}, {"t": "2026-12-18T12:00:00Z", "p": 980}, {"t": "2026-12-19T12:00:00Z", "p": 1037}], "preferences": ["direct", "oneworld"]}, {"name": "London Heathrow to Osaka", "route": "LHR \u2192 KIX", "dates": "14 Oct 2027 \u2013 30 Oct 2027", "cabin": "economy", "target": 800, "dropPercent": 20.0, "points": [{"t": "2026-12-19T17:02:29Z", "p": 909}, {"t": "2026-12-19T17:23:37Z", "p": 909}, {"t": "2026-12-19T17:41:52Z", "p": 909}], "typical": null, "level": null, "options": [{"price": 1185, "airlines": ["Cathay Pacific", "Cathay Pacific"], "depart_time": "2027-10-14 12:20", "arrive_time": "2027-10-15 18:05", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 1305, "stop_airports": ["HKG"], "flight_numbers": ["CX 252", "CX 598"], "layover_minutes": [330], "aircraft": ["Airbus A350", "Airbus A321neo"], "tags": ["oneworld"], "stops_text": "1 stop via HKG (5h30)", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoATICQ1hqBRIDTEhScgUSA0tJWBogEgoyMDI3LTEwLTMwKAEyAkNYagUSA0tJWHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}, {"price": 1215, "airlines": ["Cathay Pacific", "Cathay Pacific"], "depart_time": "2027-10-14 12:20", "arrive_time": "2027-10-15 15:10", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 1130, "stop_airports": ["HKG"], "flight_numbers": ["CX 252", "CX 506"], "layover_minutes": [155], "aircraft": ["Airbus A350", "Airbus A330"], "tags": ["oneworld"], "stops_text": "1 stop via HKG (2h35)", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoATICQ1hqBRIDTEhScgUSA0tJWBogEgoyMDI3LTEwLTMwKAEyAkNYagUSA0tJWHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}, {"price": 1215, "airlines": ["Cathay Pacific", "Cathay Pacific"], "depart_time": "2027-10-14 18:20", "arrive_time": "2027-10-15 21:15", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 1135, "stop_airports": ["HKG"], "flight_numbers": ["CX 250", "CX 502"], "layover_minutes": [140], "aircraft": ["Boeing 777", "Airbus A330"], "tags": ["oneworld"], "stops_text": "1 stop via HKG (2h20)", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoATICQ1hqBRIDTEhScgUSA0tJWBogEgoyMDI3LTEwLTMwKAEyAkNYagUSA0tJWHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}, {"price": 909, "airlines": ["Vietnam Airlines", "Vietnam Airlines"], "depart_time": "2027-10-14 19:10", "arrive_time": "2027-10-16 07:20", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 1690, "stop_airports": ["SGN"], "flight_numbers": ["VN 50", "VN 320"], "layover_minutes": [620], "aircraft": ["Boeing 787", "Airbus A350"], "tags": [], "stops_text": "1 stop via SGN (10h20)", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoATICVk5qBRIDTEhScgUSA0tJWBogEgoyMDI3LTEwLTMwKAEyAlZOagUSA0tJWHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}, {"price": 962, "airlines": ["China Eastern", "China Eastern"], "depart_time": "2027-10-14 21:20", "arrive_time": "2027-10-15 21:00", "from_airport": "LHR", "to_airport": "KIX", "stops": 1, "duration_minutes": 940, "stop_airports": ["PVG"], "flight_numbers": ["MU 552", "MU 729"], "layover_minutes": [105], "aircraft": ["Boeing 777", "Airbus A330"], "tags": [], "stops_text": "1 stop via PVG (1h45)", "link": "https://www.google.com/travel/flights/search?tfs=GiASCjIwMjctMTAtMTQoATICTVVqBRIDTEhScgUSA0tJWBogEgoyMDI3LTEwLTMwKAEyAk1VagUSA0tJWHIFEgNMSFJCAQFIAZgBAQ==&hl=en&curr=GBP"}], "google": [], "preferences": ["direct", "oneworld"]}]};
 
 const sym = { GBP: "£", EUR: "€", USD: "$", JPY: "¥" }[DATA.currency] || DATA.currency + " ";
 const money = (n) => n == null ? "–" : sym + Math.round(n).toLocaleString("en-GB");
@@ -188,21 +197,22 @@ function renderRoute(r, i) {
     html += `<p class="verdict">Google's usual range for this trip is ${money(r.typical[0])}–${money(r.typical[1])}.${lvl}</p>`;
   }
 
-  html += `<div class="chart-wrap"><p class="chart-title">Cheapest fare at each check</p><div class="chart" id="chart-${i}"></div><div class="tip"></div></div>`;
+  html += `<div class="chart-wrap"><p class="chart-title">Cheapest return fare over time</p><div class="chart" id="chart-${i}"></div><div class="tip"></div></div>`;
 
   if (r.options.length) {
     const pref = r.preferences && r.preferences.length ? ` (${r.preferences.join(" and ")} first)` : "";
     html += `<h3>Top options${esc(pref)}</h3><table class="stack"><thead><tr><th>Flight</th><th>Outbound</th><th class="num">Price</th></tr></thead><tbody>`;
     for (const o of r.options) {
       const airline = [...new Set(o.airlines)].join(" + ") || "–";
-      const stops = o.stops === 0 ? "Direct" : o.stops + (o.stops === 1 ? " stop" : " stops") + (o.stop_airports && o.stop_airports.length ? " via " + o.stop_airports.join(", ") : "");
+      const stops = o.stops_text ? o.stops_text.charAt(0).toUpperCase() + o.stops_text.slice(1) : (o.stops === 0 ? "Direct" : o.stops + " stop" + (o.stops > 1 ? "s" : ""));
+      const planes = [...new Set(o.aircraft || [])].join(", ");
       const h = Math.floor(o.duration_minutes / 60), m = o.duration_minutes % 60;
       const tags = (o.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
       const dep = o.depart_time ? new Date(o.depart_time.replace(" ", "T") + "Z") : null;
       const arrDays = o.arrive_time && o.depart_time ? Math.round((Date.parse(o.arrive_time.slice(0, 10)) - Date.parse(o.depart_time.slice(0, 10))) / 864e5) : 0;
       const depText = dep ? dep.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) + " " + o.depart_time.slice(11) : "";
       const arrText = o.arrive_time ? " → " + o.arrive_time.slice(11) + (arrDays ? ` (+${arrDays})` : "") : "";
-      html += `<tr><td><b>${esc(airline)}</b> ${tags}<br><span class="sub">${esc(stops)}${o.flight_numbers && o.flight_numbers.length ? " · " + esc(o.flight_numbers.join(" / ")) : ""}</span></td>
+      html += `<tr><td><b>${esc(airline)}</b> ${tags}<br><span class="sub">${esc(stops)}${o.flight_numbers && o.flight_numbers.length ? " · " + esc(o.flight_numbers.join(" / ")) : ""}</span>${planes ? `<br><span class="sub">${esc(planes)}</span>` : ""}${o.link ? `<br><a class="gf" href="${esc(o.link)}" target="_blank" rel="noopener">View on Google Flights ↗</a>` : ""}</td>
         <td>${esc(depText + arrText)}<br><span class="sub">${esc(o.from_airport)} → ${esc(o.to_airport)}${o.duration_minutes ? ` · ${h}h${String(m).padStart(2, "0")}` : ""}</span></td>
         <td class="num">${money(o.price)}</td></tr>`;
     }
@@ -224,10 +234,12 @@ function niceStep(range) {
 }
 
 function drawChart(host, tip, r, s) {
-  const W = Math.max(host.clientWidth, 280), H = W < 500 ? 220 : 260;
+  const W = Math.max(host.clientWidth, 280), H = W < 500 ? 230 : 270;
   const m = { top: 14, right: 12, bottom: 26, left: 48 };
-  const pts = s.pts;
-  const vals = pts.map((p) => p.p);
+  const ours = s.pts;
+  const goog = (r.google || []).map((p) => ({ t: new Date(p.t), p: p.p }));
+  const all = ours.concat(goog);
+  const vals = all.map((p) => p.p);
   if (r.target != null) vals.push(r.target);
   if (r.typical) vals.push(...r.typical);
   let lo = Math.min(...vals), hi = Math.max(...vals);
@@ -236,66 +248,77 @@ function drawChart(host, tip, r, s) {
   const step = niceStep(hi - lo);
   lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
 
-  const t0 = pts[0].t.getTime(), t1 = Math.max(pts[pts.length - 1].t.getTime(), t0 + 864e5);
+  const times = all.map((p) => p.t.getTime());
+  const t0 = Math.min(...times), t1 = Math.max(Math.max(...times), t0 + 864e5);
   const x = (t) => m.left + ((t - t0) / (t1 - t0)) * (W - m.left - m.right);
   const y = (v) => m.top + (1 - (v - lo) / (hi - lo)) * (H - m.top - m.bottom);
-  const NS = "http://www.w3.org/2000/svg";
-  let svg = `<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cheapest fare over time for ${esc(r.name)}">`;
+  const path = (pts) => pts.map((p, k) => `${k ? "L" : "M"}${x(p.t.getTime()).toFixed(1)},${y(p.p).toFixed(1)}`).join("");
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cheapest fare over time for ${esc(r.name)}">`;
 
-  // Google's usual range: a soft band behind everything
   if (r.typical) {
     svg += `<rect x="${m.left}" y="${y(r.typical[1])}" width="${W - m.left - m.right}" height="${y(r.typical[0]) - y(r.typical[1])}" fill="var(--band)"/>`;
     svg += `<text x="${W - m.right - 4}" y="${y(r.typical[1]) + 13}" text-anchor="end">Google's usual range</text>`;
   }
-  // gridlines + y labels
   for (let v = lo; v <= hi + 1e-9; v += step) {
     svg += `<line x1="${m.left}" x2="${W - m.right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>`;
     svg += `<text x="${m.left - 8}" y="${y(v) + 4}" text-anchor="end">${money(v)}</text>`;
   }
-  // x labels: a handful of days
   const days = Math.max(1, Math.round((t1 - t0) / 864e5));
   const every = Math.max(1, Math.ceil(days / (W < 500 ? 4 : 7)));
   for (let d = 0; d <= days; d += every) {
     const t = t0 + d * 864e5;
     svg += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${fmtDay(new Date(t))}</text>`;
   }
-  // target line
   if (r.target != null) {
     svg += `<line x1="${m.left}" x2="${W - m.right}" y1="${y(r.target)}" y2="${y(r.target)}" stroke="var(--reference)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
     svg += `<text x="${m.left + 6}" y="${y(r.target) - 6}" style="fill:var(--text-primary)">Your target ${money(r.target)}</text>`;
   }
-  // price line
-  const d = pts.map((p, k) => `${k ? "L" : "M"}${x(p.t.getTime()).toFixed(1)},${y(p.p).toFixed(1)}`).join("");
-  svg += `<path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-  // lowest point marker + last point marker
-  const lowPt = s.lowest, lastPt = s.last;
-  for (const p of [lowPt, lastPt]) {
+  if (goog.length > 1) {
+    svg += `<path d="${path(goog)}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  if (ours.length > 1) {
+    svg += `<path d="${path(ours)}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  for (const p of [s.lowest, s.last]) {
     svg += `<circle cx="${x(p.t.getTime())}" cy="${y(p.p)}" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
   }
-  svg += `<text x="${Math.min(x(lowPt.t.getTime()), W - m.right - 70)}" y="${y(lowPt.p) + 18}" text-anchor="middle" style="fill:var(--text-primary)">Lowest ${money(lowPt.p)}</text>`;
-  // hover layer
   svg += `<line class="cross" x1="0" x2="0" y1="${m.top}" y2="${H - m.bottom}" stroke="var(--text-secondary)" stroke-width="1" opacity="0"/>`;
-  svg += `<circle class="dot" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" opacity="0"/>`;
+  svg += `<circle class="dot1" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" opacity="0"/>`;
+  svg += `<circle class="dot2" r="5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2" opacity="0"/>`;
   svg += `<rect class="hit" x="${m.left}" y="0" width="${W - m.left - m.right}" height="${H}" fill="transparent"/>`;
   svg += `</svg>`;
-  host.innerHTML = svg;
 
-  const el = host.querySelector("svg"), cross = el.querySelector(".cross"), dot = el.querySelector(".dot"), hit = el.querySelector(".hit");
+  const legend = `<div class="legend"><span><i style="background:var(--series-1)"></i>Our checks</span>${
+    goog.length ? `<span><i style="background:var(--series-2)"></i>Google's price history</span>` : ""
+  }<span><i class="dash"></i>Your target</span></div>`;
+  host.innerHTML = legend + svg;
+
+  const el = host.querySelector("svg"), cross = el.querySelector(".cross"), hit = el.querySelector(".hit");
+  const dot1 = el.querySelector(".dot1"), dot2 = el.querySelector(".dot2");
+  const nearest = (pts, t) => pts.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), pts[0]);
   const move = (ev) => {
     const box = el.getBoundingClientRect();
     const cx = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - box.left) * (W / box.width);
-    let best = pts[0];
-    for (const p of pts) if (Math.abs(x(p.t.getTime()) - cx) < Math.abs(x(best.t.getTime()) - cx)) best = p;
-    const px = x(best.t.getTime()), py = y(best.p);
+    const t = t0 + ((cx - m.left) / (W - m.left - m.right)) * (t1 - t0);
+    const a = ours.length ? nearest(ours, t) : null, b = goog.length ? nearest(goog, t) : null;
+    const near = (p) => p && Math.abs(p.t - t) < Math.max(1.5 * 864e5, (t1 - t0) / 40);
+    const px = x(t);
     cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("opacity", 1);
-    dot.setAttribute("cx", px); dot.setAttribute("cy", py); dot.setAttribute("opacity", 1);
-    tip.innerHTML = `<b>${money(best.p)}</b><br>${esc(fmtFull(best.t))}`;
+    let rows = `<div class="tip-day">${esc(fmtDay(new Date(t)))}</div>`, topY = H;
+    for (const [p, dot, label] of [[a, dot1, "Our check"], [b, dot2, "Google"]]) {
+      if (near(p)) {
+        dot.setAttribute("cx", x(p.t.getTime())); dot.setAttribute("cy", y(p.p)); dot.setAttribute("opacity", 1);
+        rows += `<div>${label}: <b>${money(p.p)}</b></div>`;
+        topY = Math.min(topY, y(p.p));
+      } else dot.setAttribute("opacity", 0);
+    }
+    tip.innerHTML = rows;
     const scale = box.width / W, tw = tip.offsetWidth;
     tip.style.left = Math.min(Math.max(px * scale - tw / 2, 0), box.width - tw) + "px";
-    tip.style.top = Math.max(host.offsetTop + py * scale - tip.offsetHeight - 12, 0) + "px";
+    tip.style.top = Math.max(el.offsetTop + topY * scale - tip.offsetHeight - 12, 0) + "px";
     tip.style.opacity = 1;
   };
-  const leave = () => { cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); tip.style.opacity = 0; };
+  const leave = () => { cross.setAttribute("opacity", 0); dot1.setAttribute("opacity", 0); dot2.setAttribute("opacity", 0); tip.style.opacity = 0; };
   hit.addEventListener("pointermove", move);
   hit.addEventListener("pointerdown", move);
   hit.addEventListener("pointerleave", leave);
