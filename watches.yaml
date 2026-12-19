@@ -1,0 +1,30 @@
+# ---------------------------------------------------------------
+#  Flight Scanner settings
+#  This is the only file you need to change.
+#  Lines starting with # are notes and are ignored.
+# ---------------------------------------------------------------
+
+settings:
+  currency: GBP          # prices are shown in pounds
+  country: uk            # search as if from the UK
+  timezone: Europe/London
+  daily_summary: true    # send a summary with the morning check
+  # SerpApi's free plan allows 250 searches a month. Each route uses
+  # one search per check (two checks a day = about 62 a month per route).
+  # The scanner stops searching for the month when it reaches this number.
+  monthly_search_limit: 200
+  source: serpapi        # where prices come from
+  backup_source: fast_flights   # used only if the main source fails
+
+watches:
+  - name: London Heathrow to Tokyo
+    from: LHR
+    to: [HND, NRT]       # Tokyo Haneda and Tokyo Narita
+    depart: 2027-10-14
+    return: 2027-10-30   # remove this line for one-way
+    cabin: economy       # economy, premium_economy, business or first
+    adults: 1
+    airlines: []         # empty = any airline. Examples: [BA, JL] or [ONEWORLD]
+    max_stops: any       # any, 0 (direct only), 1 or 2
+    target_price: 500    # alert me when the return fare is at or below this
+    drop_percent: 20     # also alert when the price is 20% under its 30-day average

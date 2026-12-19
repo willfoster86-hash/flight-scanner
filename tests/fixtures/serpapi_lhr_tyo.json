@@ -1,0 +1,63 @@
+{
+  "search_metadata": {
+    "status": "Success",
+    "google_flights_url": "https://www.google.com/travel/flights?hl=en&gl=uk&curr=GBP&tfs=SAMPLE"
+  },
+  "best_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {"name": "Heathrow Airport", "id": "LHR", "time": "2027-10-14 11:35"},
+          "arrival_airport": {"name": "Haneda Airport", "id": "HND", "time": "2027-10-15 08:20"},
+          "duration": 825, "airline": "Japan Airlines", "flight_number": "JL 44", "travel_class": "Economy"
+        }
+      ],
+      "total_duration": 825,
+      "price": 912,
+      "type": "Round trip"
+    },
+    {
+      "flights": [
+        {
+          "departure_airport": {"name": "Heathrow Airport", "id": "LHR", "time": "2027-10-14 09:40"},
+          "arrival_airport": {"name": "Helsinki Airport", "id": "HEL", "time": "2027-10-14 14:40"},
+          "duration": 180, "airline": "Finnair", "flight_number": "AY 1332"
+        },
+        {
+          "departure_airport": {"name": "Helsinki Airport", "id": "HEL", "time": "2027-10-14 17:25"},
+          "arrival_airport": {"name": "Narita International Airport", "id": "NRT", "time": "2027-10-15 13:05"},
+          "duration": 760, "airline": "Finnair", "flight_number": "AY 73"
+        }
+      ],
+      "layovers": [{"duration": 165, "name": "Helsinki Airport", "id": "HEL"}],
+      "total_duration": 1105,
+      "price": 684,
+      "type": "Round trip"
+    }
+  ],
+  "other_flights": [
+    {
+      "flights": [
+        {
+          "departure_airport": {"name": "Heathrow Airport", "id": "LHR", "time": "2027-10-14 21:00"},
+          "arrival_airport": {"name": "Hamad International Airport", "id": "DOH", "time": "2027-10-15 06:20"},
+          "duration": 380, "airline": "Qatar Airways"
+        },
+        {
+          "departure_airport": {"name": "Hamad International Airport", "id": "DOH", "time": "2027-10-15 07:30"},
+          "arrival_airport": {"name": "Haneda Airport", "id": "HND", "time": "2027-10-15 23:00"},
+          "duration": 630, "airline": "Qatar Airways"
+        }
+      ],
+      "layovers": [{"duration": 70, "id": "DOH"}],
+      "total_duration": 1080,
+      "type": "Round trip"
+    }
+  ],
+  "price_insights": {
+    "lowest_price": 684,
+    "price_level": "typical",
+    "typical_price_range": [650, 950],
+    "price_history": [[1765000000, 820], [1765086400, 805], [1765172800, 790], [1765259200, 800], [1765345600, 812]]
+  }
+}

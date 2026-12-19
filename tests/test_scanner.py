@@ -1,0 +1,116 @@
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+
+from scanner import config, deals, main
+from scanner.history import History
+from scanner.models import SearchResult, SourceError
+from scanner.sources import serpapi
+
+FIXTURE = Path(__file__).parent / "fixtures" / "serpapi_lhr_tyo.json"
+ROOT = Path(__file__).parent.parent
+
+
+def test_real_watches_file_loads():
+    settings, watches = config.load(ROOT / "watches.yaml")
+    assert settings.currency == "GBP"
+    w = watches[0]
+    assert w.origin == ["LHR"] and w.destination == ["HND", "NRT"]
+    assert w.depart == dt.date(2027, 10, 14) and w.return_date == dt.date(2027, 10, 30)
+    assert w.target_price == 500 and w.max_stops is None
+
+
+def test_bad_config_is_explained(tmp_path):
+    f = tmp_path / "w.yaml"
+    f.write_text("watches:\n  - name: X\n    from: LHR\n    to: HND\n    depart: 2027-10-14\n    return: 2027-10-01\n")
+    with pytest.raises(config.ConfigError, match="before the departure"):
+        config.load(f)
+
+
+def test_serpapi_params():
+    settings, watches = config.load(ROOT / "watches.yaml")
+    p = serpapi.build_params(watches[0], settings, "KEY")
+    assert p["departure_id"] == "LHR" and p["arrival_id"] == "HND,NRT"
+    assert p["type"] == 1 and p["return_date"] == "2027-10-30"
+    assert p["travel_class"] == 1 and p["currency"] == "GBP"
+    assert "include_airlines" not in p and "stops" not in p
+
+
+def test_serpapi_parse_picks_cheapest_and_skips_unpriced():
+    r = serpapi.parse(json.loads(FIXTURE.read_text()))
+    assert len(r.offers) == 2  # Qatar option has no price
+    best = r.cheapest
+    assert best.price == 684 and best.stops == 1 and best.to_airport == "NRT"
+    assert "Finnair" in best.describe()
+    assert (r.google_typical_low, r.google_typical_high) == (650, 950)
+    assert r.google_price_history[-1] == 812
+
+
+def test_serpapi_without_key_raises(monkeypatch):
+    monkeypatch.delenv("SERPAPI_KEY", raising=False)
+    settings, watches = config.load(ROOT / "watches.yaml")
+    with pytest.raises(SourceError, match="SERPAPI_KEY"):
+        serpapi.search(watches[0], settings)
+
+
+@pytest.mark.parametrize(
+    "price,target,own,google,last,deal,alert",
+    [
+        (480, 500, [], [], None, True, True),              # under target
+        (480, 500, [], [], 490, True, True),               # dropped further: alert again
+        (480, 500, [], [], 480, True, False),              # same deal: no repeat
+        (700, 500, [900] * 5, [], None, True, True),       # 22% under own average
+        (700, 500, [800] * 5, [], None, False, False),     # only 12.5% under
+        (700, 500, [800] * 2, [900] * 10, None, True, True),  # too few own points: use Google's
+        (700, None, [], [], None, False, False),           # no target, no history
+    ],
+)
+def test_deal_rules(price, target, own, google, last, deal, alert):
+    v = deals.evaluate(price, target, 20, own, google, last)
+    assert v.is_deal is deal and v.should_alert is alert
+
+
+def test_history_roundtrip(tmp_path):
+    h = History(tmp_path / "h.sqlite")
+    now = dt.datetime(2027, 1, 5, 7, tzinfo=dt.timezone.utc)
+    r = serpapi.parse(json.loads(FIXTURE.read_text()))
+    h.record("w", r, "GBP", now - dt.timedelta(days=1))
+    r.offers = [o for o in r.offers if o.price != 684]
+    h.record("w", r, "GBP", now)
+    assert h.prices_since("w", now - dt.timedelta(days=30)) == [684, 912]
+    assert h.lowest_ever("w") == 684
+    assert h.latest_before("w", now) == 684
+    assert h.metered_searches_in_month({"serpapi"}, now) == 2
+    h.set_alert("w", 480, now)
+    assert h.last_alert_price("w") == 480
+    h.clear_alert("w")
+    assert h.last_alert_price("w") is None
+
+
+def test_full_run_with_sample(tmp_path, capsys, monkeypatch):
+    for k in ("TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID", "SMTP_HOST"):
+        monkeypatch.delenv(k, raising=False)
+    code = main.main([
+        "--config", str(ROOT / "watches.yaml"), "--db", str(tmp_path / "h.sqlite"),
+        "--sample", str(FIXTURE), "--summary", "always", "--dry-run",
+    ])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "£684" in out and "Finnair" in out
+    assert "Target: £500 (£184 to go)" in out
+    assert "Deal:" not in out  # £684 is not under £500 nor 20% under ~£805
+
+
+def test_full_run_sends_deal(tmp_path, capsys, monkeypatch):
+    data = json.loads(FIXTURE.read_text())
+    data["best_flights"][1]["price"] = 455
+    f = tmp_path / "cheap.json"
+    f.write_text(json.dumps(data))
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    main.main(["--config", str(ROOT / "watches.yaml"), "--db", str(tmp_path / "h.sqlite"),
+               "--sample", str(f), "--summary", "never", "--dry-run"])
+    out = capsys.readouterr().out
+    assert "Deal: London Heathrow to Tokyo" in out and "£455" in out
+    assert "at or below your target of £500" in out
