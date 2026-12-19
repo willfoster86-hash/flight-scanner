@@ -34,6 +34,12 @@ def make(path: str, days: int = 30, seed: int = 7) -> None:
             result = serpapi.parse(json.loads(FIXTURE.read_text()))
             for o in result.offers:
                 o.price = p + (o.price - base.cheapest.price)
+            # Google's own daily history: about two months before each check
+            g, pts = 860.0, []
+            for day in range(60, 0, -1):
+                g += rng.gauss(0, 10) + (800 - g) * 0.1
+                pts.append([int((when - dt.timedelta(days=day)).timestamp()), int(g)])
+            result.google_price_points = pts
             history.record(w.id, result, "GBP", when)
     history.close()
 

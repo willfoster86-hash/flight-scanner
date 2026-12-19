@@ -57,6 +57,7 @@ def search(watch: Watch, settings: Settings) -> SearchResult:
                         to_airport=last.to_airport.code,
                         stops=max(len(f.flights) - 1, 0),
                         stop_airports=[leg.to_airport.code for leg in f.flights[:-1]],
+                        aircraft=[leg.plane_type for leg in f.flights if leg.plane_type],
                         duration_minutes=sum(leg.duration for leg in f.flights),
                     )
                 )
