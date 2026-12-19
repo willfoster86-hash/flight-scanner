@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight prices</title>
+<meta name="claude:search" content="A flight price dashboard for tracked routes. Each route shows the cheapest fare now, the change since yesterday, the lowest price seen and the target, with a line chart of the cheapest fare over time against the target and the usual price range, plus a table of the cheapest flight options.">
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f6f4;
+    --surface-1: #ffffff;
+    --border: #e4e4e0;
+    --grid: #ececea;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --band: rgba(37, 125, 224, 0.10);
+    --reference: #555555;
+    --up: #b4411c;
+    --down: #0f7a2a;
+    --banner-bg: #fff4d6;
+    --banner-text: #6b4c00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --page: #111111;
+      --surface-1: #191919;
+      --border: #2e2e2e;
+      --grid: #262626;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --band: rgba(51, 140, 237, 0.16);
+      --reference: #bdbdbd;
+      --up: #f08a63;
+      --down: #4cc26a;
+      --banner-bg: #3a2f10;
+      --banner-text: #f3d68a;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #111111;
+    --surface-1: #191919;
+    --border: #2e2e2e;
+    --grid: #262626;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --band: rgba(51, 140, 237, 0.16);
+    --reference: #bdbdbd;
+    --up: #f08a63;
+    --down: #4cc26a;
+    --banner-bg: #3a2f10;
+    --banner-text: #f3d68a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 20px 16px 48px; }
+  header h1 { font-size: 22px; margin: 0 0 2px; }
+  header p { margin: 0; color: var(--text-secondary); font-size: 13px; }
+  .banner {
+    background: var(--banner-bg); color: var(--banner-text);
+    border-radius: 10px; padding: 10px 14px; margin: 14px 0 0; font-size: 14px;
+  }
+  .route {
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 14px; padding: 18px 18px 14px; margin-top: 18px;
+  }
+  .route h2 { font-size: 18px; margin: 0; }
+  .route .sub { color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 6px; }
+  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .tile { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .tile .label { color: var(--text-secondary); font-size: 12px; }
+  .tile .value { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .note { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .tile.hero .value { font-size: 28px; }
+  .up { color: var(--up); } .down { color: var(--down); }
+  .verdict { font-size: 14px; margin: 10px 0 0; }
+  .chart-wrap { position: relative; margin-top: 14px; }
+  .chart-title { font-size: 13px; color: var(--text-secondary); margin: 0 0 4px; }
+  svg { display: block; width: 100%; height: auto; overflow: visible; }
+  svg text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .tip {
+    position: absolute; pointer-events: none; background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px;
+    font-size: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.12); white-space: nowrap;
+    opacity: 0; transition: opacity .1s;
+  }
+  .tip b { font-size: 14px; color: var(--text-primary); }
+  .empty { color: var(--text-secondary); padding: 26px 0; text-align: center; font-size: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 6px 6px 6px 0; border-bottom: 1px solid var(--border); }
+  td { padding: 7px 6px 7px 0; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.num, th.num { text-align: right; padding-right: 0; }
+  h3 { font-size: 14px; margin: 18px 0 4px; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
+  footer { color: var(--text-secondary); font-size: 12px; margin-top: 22px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Flight prices</h1>
+    <p id="updated"></p>
+  </header>
+  <div id="banner"></div>
+  <div id="routes"></div>
+  <footer>Prices are the cheapest return fare per adult, from Google Flights. Checked twice a day.</footer>
+</main>
+
+<script>
+const DATA = {"currency": "GBP", "updated": "2026-12-19T16:37:48Z", "timezone": "Europe/London", "sample": false, "routes": [{"name": "London Heathrow to Tokyo", "route": "LHR \u2192 HND/NRT", "dates": "14 Oct 2027 \u2013 30 Oct 2027", "cabin": "economy", "target": 500, "dropPercent": 20.0, "points": [{"t": "2026-12-19T16:37:44Z", "p": 1037}], "typical": [770, 1150], "level": "typical", "options": [{"price": 1037, "airlines": ["Korean Air", "Korean Air"], "depart_time": "2027-10-14 19:35", "arrive_time": "2027-10-15 22:00", "from_airport": "LHR", "to_airport": "HND", "stops": 1, "duration_minutes": 1105}, {"price": 1037, "airlines": ["Korean Air", "Korean Air"], "depart_time": "2027-10-14 16:35", "arrive_time": "2027-10-15 21:00", "from_airport": "LHR", "to_airport": "HND", "stops": 1, "duration_minutes": 1225}, {"price": 1068, "airlines": ["Austrian", "Austrian"], "depart_time": "2027-10-14 09:05", "arrive_time": "2027-10-15 08:50", "from_airport": "LHR", "to_airport": "NRT", "stops": 1, "duration_minutes": 945}, {"price": 1106, "airlines": ["Lufthansa", "Lufthansa"], "depart_time": "2027-10-14 09:30", "arrive_time": "2027-10-15 09:30", "from_airport": "LHR", "to_airport": "NRT", "stops": 1, "duration_minutes": 960}, {"price": 1106, "airlines": ["Lufthansa City Airlines", "Lufthansa"], "depart_time": "2027-10-14 08:30", "arrive_time": "2027-10-15 09:30", "from_airport": "LHR", "to_airport": "NRT", "stops": 1, "duration_minutes": 1020}]}]};
+
+const sym = { GBP: "£", EUR: "€", USD: "$", JPY: "¥" }[DATA.currency] || DATA.currency + " ";
+const money = (n) => n == null ? "–" : sym + Math.round(n).toLocaleString("en-GB");
+const tz = DATA.timezone || "Europe/London";
+const fmtDay = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: tz });
+const fmtFull = (d) => d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: tz });
+const dayKey = (d) => d.toLocaleDateString("en-CA", { timeZone: tz });
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+document.getElementById("updated").textContent = "Updated " + fmtFull(new Date(DATA.updated));
+if (DATA.sample) {
+  document.getElementById("banner").innerHTML =
+    '<div class="banner"><b>Preview with made-up prices.</b> The real page fills in from your own price checks.</div>';
+}
+
+function stats(r) {
+  const pts = r.points.map((p) => ({ t: new Date(p.t), p: p.p }));
+  const last = pts[pts.length - 1];
+  const today = last ? dayKey(last.t) : null;
+  const before = pts.filter((p) => dayKey(p.t) < today);
+  const prev = before.length ? before[before.length - 1] : null;
+  const lowest = pts.length ? pts.reduce((a, b) => (b.p < a.p ? b : a)) : null;
+  const recent = pts.filter((p) => last && last.t - p.t <= 30 * 864e5);
+  const avg = recent.length ? recent.reduce((s, p) => s + p.p, 0) / recent.length : null;
+  return { pts, last, prev, lowest, avg };
+}
+
+function tile(label, value, note, cls = "") {
+  return `<div class="tile ${cls}"><div class="label">${label}</div><div class="value">${value}</div>${note ? `<div class="note">${note}</div>` : ""}</div>`;
+}
+
+function renderRoute(r, i) {
+  const s = stats(r);
+  const el = document.createElement("section");
+  el.className = "route";
+  let html = `<h2>${esc(r.name)}</h2><div class="sub">${esc(r.route)} · ${esc(r.dates)} · ${esc(r.cabin)}</div>`;
+
+  if (!s.last) {
+    el.innerHTML = html + `<div class="empty">No prices yet. They appear after the first check.</div>`;
+    return el;
+  }
+
+  let change = "No earlier day yet", changeCls = "";
+  if (s.prev) {
+    const d = s.last.p - s.prev.p;
+    change = d === 0 ? "No change" : (d > 0 ? "▲ " : "▼ ") + money(Math.abs(d));
+    changeCls = d > 0 ? "up" : d < 0 ? "down" : "";
+  }
+  const gap = r.target != null ? s.last.p - r.target : null;
+  html += `<div class="tiles">
+    ${tile("Cheapest now", money(s.last.p), esc(fmtFull(s.last.t)), "hero")}
+    ${tile("Since yesterday", `<span class="${changeCls}">${change}</span>`, s.prev ? "was " + money(s.prev.p) : "")}
+    ${tile("Lowest seen", money(s.lowest.p), esc(fmtDay(s.lowest.t)))}
+    ${tile("Your target", money(r.target), gap == null ? "" : gap > 0 ? money(gap) + " to go" : "Reached ✓")}
+  </div>`;
+
+  if (r.typical) {
+    const lvl = r.level ? ` Google rates today's price as <b>${esc(r.level)}</b>.` : "";
+    html += `<p class="verdict">Google's usual range for this trip is ${money(r.typical[0])}–${money(r.typical[1])}.${lvl}</p>`;
+  }
+
+  html += `<div class="chart-wrap"><p class="chart-title">Cheapest fare at each check</p><div class="chart" id="chart-${i}"></div><div class="tip"></div></div>`;
+
+  if (r.options.length) {
+    html += `<h3>Cheapest options at the last check</h3><table><thead><tr><th>Airline</th><th>Leaves</th><th>Stops</th><th class="num">Price</th></tr></thead><tbody>`;
+    for (const o of r.options) {
+      const airline = [...new Set(o.airlines)].join(" + ") || "–";
+      const stops = o.stops === 0 ? "Direct" : o.stops + (o.stops === 1 ? " stop" : " stops");
+      const h = Math.floor(o.duration_minutes / 60), m = o.duration_minutes % 60;
+      html += `<tr><td>${esc(airline)}<br><span class="sub">${esc(o.from_airport)} → ${esc(o.to_airport)}</span></td><td>${esc(o.depart_time.slice(11))}</td><td>${stops}${o.duration_minutes ? `<br><span class="sub">${h}h${String(m).padStart(2, "0")}</span>` : ""}</td><td class="num">${money(o.price)}</td></tr>`;
+    }
+    html += `</tbody></table>`;
+  }
+
+  html += `<details><summary>All price checks (${s.pts.length})</summary><table><thead><tr><th>When</th><th class="num">Cheapest</th></tr></thead><tbody>${
+    s.pts.slice().reverse().map((p) => `<tr><td>${esc(fmtFull(p.t))}</td><td class="num">${money(p.p)}</td></tr>`).join("")
+  }</tbody></table></details>`;
+
+  el.innerHTML = html;
+  requestAnimationFrame(() => drawChart(el.querySelector(".chart"), el.querySelector(".tip"), r, s));
+  return el;
+}
+
+function niceStep(range) {
+  const raw = range / 4, mag = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+}
+
+function drawChart(host, tip, r, s) {
+  const W = Math.max(host.clientWidth, 280), H = W < 500 ? 220 : 260;
+  const m = { top: 14, right: 12, bottom: 26, left: 48 };
+  const pts = s.pts;
+  const vals = pts.map((p) => p.p);
+  if (r.target != null) vals.push(r.target);
+  if (r.typical) vals.push(...r.typical);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max((hi - lo) * 0.08, 20);
+  lo -= pad; hi += pad;
+  const step = niceStep(hi - lo);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+
+  const t0 = pts[0].t.getTime(), t1 = Math.max(pts[pts.length - 1].t.getTime(), t0 + 864e5);
+  const x = (t) => m.left + ((t - t0) / (t1 - t0)) * (W - m.left - m.right);
+  const y = (v) => m.top + (1 - (v - lo) / (hi - lo)) * (H - m.top - m.bottom);
+  const NS = "http://www.w3.org/2000/svg";
+  let svg = `<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cheapest fare over time for ${esc(r.name)}">`;
+
+  // Google's usual range: a soft band behind everything
+  if (r.typical) {
+    svg += `<rect x="${m.left}" y="${y(r.typical[1])}" width="${W - m.left - m.right}" height="${y(r.typical[0]) - y(r.typical[1])}" fill="var(--band)"/>`;
+    svg += `<text x="${W - m.right - 4}" y="${y(r.typical[1]) + 13}" text-anchor="end">Google's usual range</text>`;
+  }
+  // gridlines + y labels
+  for (let v = lo; v <= hi + 1e-9; v += step) {
+    svg += `<line x1="${m.left}" x2="${W - m.right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/>`;
+    svg += `<text x="${m.left - 8}" y="${y(v) + 4}" text-anchor="end">${money(v)}</text>`;
+  }
+  // x labels: a handful of days
+  const days = Math.max(1, Math.round((t1 - t0) / 864e5));
+  const every = Math.max(1, Math.ceil(days / (W < 500 ? 4 : 7)));
+  for (let d = 0; d <= days; d += every) {
+    const t = t0 + d * 864e5;
+    svg += `<text x="${x(t)}" y="${H - 6}" text-anchor="middle">${fmtDay(new Date(t))}</text>`;
+  }
+  // target line
+  if (r.target != null) {
+    svg += `<line x1="${m.left}" x2="${W - m.right}" y1="${y(r.target)}" y2="${y(r.target)}" stroke="var(--reference)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    svg += `<text x="${m.left + 6}" y="${y(r.target) - 6}" style="fill:var(--text-primary)">Your target ${money(r.target)}</text>`;
+  }
+  // price line
+  const d = pts.map((p, k) => `${k ? "L" : "M"}${x(p.t.getTime()).toFixed(1)},${y(p.p).toFixed(1)}`).join("");
+  svg += `<path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // lowest point marker + last point marker
+  const lowPt = s.lowest, lastPt = s.last;
+  for (const p of [lowPt, lastPt]) {
+    svg += `<circle cx="${x(p.t.getTime())}" cy="${y(p.p)}" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
+  }
+  svg += `<text x="${Math.min(x(lowPt.t.getTime()), W - m.right - 70)}" y="${y(lowPt.p) + 18}" text-anchor="middle" style="fill:var(--text-primary)">Lowest ${money(lowPt.p)}</text>`;
+  // hover layer
+  svg += `<line class="cross" x1="0" x2="0" y1="${m.top}" y2="${H - m.bottom}" stroke="var(--text-secondary)" stroke-width="1" opacity="0"/>`;
+  svg += `<circle class="dot" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" opacity="0"/>`;
+  svg += `<rect class="hit" x="${m.left}" y="0" width="${W - m.left - m.right}" height="${H}" fill="transparent"/>`;
+  svg += `</svg>`;
+  host.innerHTML = svg;
+
+  const el = host.querySelector("svg"), cross = el.querySelector(".cross"), dot = el.querySelector(".dot"), hit = el.querySelector(".hit");
+  const move = (ev) => {
+    const box = el.getBoundingClientRect();
+    const cx = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - box.left) * (W / box.width);
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(x(p.t.getTime()) - cx) < Math.abs(x(best.t.getTime()) - cx)) best = p;
+    const px = x(best.t.getTime()), py = y(best.p);
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("opacity", 1);
+    dot.setAttribute("cx", px); dot.setAttribute("cy", py); dot.setAttribute("opacity", 1);
+    tip.innerHTML = `<b>${money(best.p)}</b><br>${esc(fmtFull(best.t))}`;
+    const scale = box.width / W, tw = tip.offsetWidth;
+    tip.style.left = Math.min(Math.max(px * scale - tw / 2, 0), box.width - tw) + "px";
+    tip.style.top = Math.max(host.offsetTop + py * scale - tip.offsetHeight - 12, 0) + "px";
+    tip.style.opacity = 1;
+  };
+  const leave = () => { cross.setAttribute("opacity", 0); dot.setAttribute("opacity", 0); tip.style.opacity = 0; };
+  hit.addEventListener("pointermove", move);
+  hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", leave);
+}
+
+const container = document.getElementById("routes");
+DATA.routes.forEach((r, i) => container.appendChild(renderRoute(r, i)));
+let resizeTimer;
+addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { container.innerHTML = ""; DATA.routes.forEach((r, i) => container.appendChild(renderRoute(r, i))); }, 150);
+});
+</script>
+</body>
+</html>
