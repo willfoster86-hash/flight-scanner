@@ -19,7 +19,8 @@ def test_real_watches_file_loads():
     w = watches[0]
     assert w.origin == ["LHR"] and w.destination == ["HND", "NRT"]
     assert w.depart == dt.date(2027, 10, 14) and w.return_date == dt.date(2027, 10, 30)
-    assert w.target_price == 500 and w.max_stops is None
+    assert w.target_price == 800 and w.max_stops is None
+    assert watches[1].destination == ["KIX"] and watches[1].prefer_alliances == ["ONEWORLD"]
 
 
 def test_bad_config_is_explained(tmp_path):
@@ -99,8 +100,8 @@ def test_full_run_with_sample(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert code == 0
     assert "£684" in out and "Finnair" in out
-    assert "Target: £500 (£184 to go)" in out
-    assert "Deal:" not in out  # £684 is not under £500 nor 20% under ~£805
+    assert "Target: £800 ✅" in out
+    assert "Deal: London Heathrow to Tokyo" in out  # £684 is under the £800 target
 
 
 def test_full_run_sends_deal(tmp_path, capsys, monkeypatch):
@@ -113,7 +114,7 @@ def test_full_run_sends_deal(tmp_path, capsys, monkeypatch):
                "--sample", str(f), "--summary", "never", "--dry-run"])
     out = capsys.readouterr().out
     assert "Deal: London Heathrow to Tokyo" in out and "£455" in out
-    assert "at or below your target of £500" in out
+    assert "at or below your target of £800" in out
 
 
 def test_email_via_resend(tmp_path, monkeypatch):
