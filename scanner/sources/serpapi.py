@@ -54,6 +54,8 @@ def _offer(item: dict) -> Offer | None:
         from_airport=(first.get("departure_airport") or {}).get("id", ""),
         to_airport=(last.get("arrival_airport") or {}).get("id", ""),
         stops=len(item.get("layovers") or []),
+        stop_airports=[lay.get("id", "") for lay in item.get("layovers") or [] if lay.get("id")],
+        flight_numbers=[leg.get("flight_number", "") for leg in legs if leg.get("flight_number")],
         duration_minutes=int(item.get("total_duration") or 0),
     )
 

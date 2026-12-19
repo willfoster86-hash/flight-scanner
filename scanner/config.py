@@ -28,6 +28,9 @@ class Watch:
     max_stops: int | None = None
     drop_percent: float = 20.0
     enabled: bool = True
+    prefer_direct: bool = True
+    prefer_alliances: list[str] = field(default_factory=list)
+    summary_options: int = 5
 
     @property
     def id(self) -> str:
@@ -120,6 +123,9 @@ def load(path: str | Path = "watches.yaml") -> tuple[Settings, list[Watch]]:
                 max_stops=max_stops,
                 drop_percent=float(w.get("drop_percent", 20)),
                 enabled=bool(w.get("enabled", True)),
+                prefer_direct=bool(w.get("prefer_direct", True)),
+                prefer_alliances=[a.replace(" ", "_") for a in _codes(w.get("prefer_alliance"), "prefer_alliance", name)],
+                summary_options=int(w.get("summary_options", 5)),
             )
         )
     return settings, watches

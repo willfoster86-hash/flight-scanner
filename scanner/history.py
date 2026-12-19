@@ -50,7 +50,7 @@ class History:
     # --- searches -------------------------------------------------------
     def record(self, watch_id: str, result: SearchResult, currency: str, when: dt.datetime) -> None:
         cheapest = result.cheapest
-        offers = sorted(result.offers, key=lambda o: o.price)[:10]
+        offers = sorted(result.offers, key=lambda o: o.price)[:40]
         self.db.execute(
             "INSERT INTO searches (watch_id, searched_at, source, cheapest, currency, google_lowest,"
             " google_typical_low, google_typical_high, google_price_level, offers_json)"

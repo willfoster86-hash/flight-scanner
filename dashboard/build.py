@@ -11,9 +11,23 @@ import json
 import sqlite3
 from pathlib import Path
 
-from scanner import config
+from dataclasses import asdict, fields
+
+from scanner import config, preferences
+from scanner.models import Offer
 
 TEMPLATE = Path(__file__).with_name("template.html")
+
+
+def ranked_options(w: config.Watch, offers_json: str | None) -> list[dict]:
+    known = {f.name for f in fields(Offer)}
+    offers = [Offer(**{k: v for k, v in o.items() if k in known}) for o in json.loads(offers_json or "[]")]
+    out = []
+    for o in preferences.rank(offers, w.prefer_direct, w.prefer_alliances)[: w.summary_options]:
+        d = asdict(o)
+        d["tags"] = preferences.tags(o, w.prefer_alliances)
+        out.append(d)
+    return out
 
 
 def route_data(db: sqlite3.Connection, w: config.Watch) -> dict:
@@ -34,7 +48,8 @@ def route_data(db: sqlite3.Connection, w: config.Watch) -> dict:
         "points": points,
         "typical": [latest[2], latest[3]] if latest and latest[2] else None,
         "level": latest[4] if latest else None,
-        "options": json.loads(latest[5])[:5] if latest and latest[5] else [],
+        "options": ranked_options(w, latest[5] if latest else None),
+        "preferences": (["direct"] if w.prefer_direct else []) + [a.lower().replace("_", " ") for a in w.prefer_alliances],
     }
 
 

@@ -45,14 +45,18 @@ def search(watch: Watch, settings: Settings) -> SearchResult:
                 first, last = f.flights[0], f.flights[-1]
                 y, m, d = first.departure.date
                 hh, mm = first.departure.time
+                ay, am, ad = last.arrival.date
+                ah, amin = last.arrival.time
                 result.offers.append(
                     Offer(
                         price=int(f.price),
                         airlines=list(f.airlines),
                         depart_time=f"{y:04d}-{m:02d}-{d:02d} {hh:02d}:{mm:02d}",
+                        arrive_time=f"{ay:04d}-{am:02d}-{ad:02d} {ah:02d}:{amin:02d}",
                         from_airport=first.from_airport.code,
                         to_airport=last.to_airport.code,
                         stops=max(len(f.flights) - 1, 0),
+                        stop_airports=[leg.to_airport.code for leg in f.flights[:-1]],
                         duration_minutes=sum(leg.duration for leg in f.flights),
                     )
                 )
