@@ -4,12 +4,12 @@ from __future__ import annotations
 from .models import Offer
 
 # Member airlines as Google Flights names them (checked Dec 2026, oneworld.com),
-# plus their regional affiliates.
+# plus their regional affiliates. Google sometimes uses short names (e.g. "JAL").
 ALLIANCES = {
     "ONEWORLD": {
         "Alaska", "Horizon", "Hawaiian", "American", "British Airways", "BA CityFlyer", "BA Euroflyer",
         "Cathay Pacific", "Fiji Airways", "Finnair", "Iberia", "Air Nostrum", "Japan Airlines", "J-Air",
-        "Japan Transocean Air", "Malaysia Airlines", "MASwings", "Oman Air", "Qantas", "QantasLink",
+        "Japan Transocean Air", "JAL", "Malaysia Airlines", "MASwings", "Oman Air", "Qantas", "QantasLink",
         "Qatar Airways", "Royal Air Maroc", "Royal Jordanian", "SriLankan",
     },
 }

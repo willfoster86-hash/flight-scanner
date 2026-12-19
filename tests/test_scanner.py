@@ -179,3 +179,11 @@ def test_summary_lists_options_with_times(tmp_path, capsys, monkeypatch):
     assert jal < out.index("Finnair · ✓ oneworld")
     assert "Thu 14 Oct 11:35 → 08:20 (+1) · 13h45 · LHR→HND · JL 44" in out
     assert "1 stop via HEL" in out
+
+
+def test_google_short_airline_names_count_as_oneworld():
+    from scanner import preferences
+    from scanner.models import Offer
+
+    assert preferences.tags(Offer(price=1, airlines=["JAL"], stops=0), ["ONEWORLD"]) == ["direct", "oneworld"]
+    assert not preferences.in_alliance("ANA", "ONEWORLD")
