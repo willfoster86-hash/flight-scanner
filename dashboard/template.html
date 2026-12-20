@@ -312,7 +312,7 @@ function drawChart(host, tip, r, s) {
   }${
     goog.length ? `<span><i style="background:var(--series-2)"></i>Google's price history</span>` : ""
   }<span><i class="dash"></i>Your target</span>${
-    goog.length ? "" : `<span>Google doesn't publish a price history for this route, so the line shows our own checks only.</span>`
+    goog.length ? "" : `<span>Google doesn't publish a price history for this route.</span>`
   }</div>`;
   host.innerHTML = legend + svg;
 
