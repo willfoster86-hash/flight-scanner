@@ -106,7 +106,9 @@ def test_full_run_with_sample(tmp_path, capsys, monkeypatch):
     assert code == 0
     # Tokyo: the flight he'd take is the £912 JAL direct; the £684 Finnair is cheapest overall
     assert "Flights you'd take (direct): <b>£912</b>" in out
-    assert "Cheapest overall: £684" in out and "Finnair" in out
+    assert "• Cheapest: <b>£684</b> Finnair · ✓ oneworld" in out
+    assert "• Cheapest direct: <b>£912</b> Japan Airlines · ✓ direct, oneworld" in out
+    assert "• Shortest layover: <b>£684</b> Finnair" in out
     assert "Target: £1,000 ✅" in out
     assert "Deal: London Heathrow to Tokyo" in out
     # Osaka rule (oneworld, up to 1 stop, under 20h): the £684 Finnair qualifies
@@ -197,13 +199,26 @@ def test_ranking_puts_direct_and_oneworld_first():
 
 def test_summary_lists_options_with_times(tmp_path, capsys, monkeypatch):
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+    data = json.loads(FIXTURE.read_text())
+    del data["best_flights"][0]          # no direct flight left
+    f = tmp_path / "nodirect.json"
+    f.write_text(json.dumps(data))
     main.main(["--config", str(ROOT / "watches.yaml"), "--db", str(tmp_path / "h.sqlite"),
-               "--sample", str(FIXTURE), "--summary", "always", "--dry-run"])
+               "--sample", str(f), "--summary", "always", "--dry-run"])
     out = capsys.readouterr().out
-    jal = out.index("Japan Airlines · ✓ direct, oneworld")
-    assert jal < out.index("Finnair · ✓ oneworld")
-    assert "Thu 14 Oct 11:35 → 08:20 (+1) · 13h45 · LHR→HND · JL 44" in out
-    assert "1 stop via HEL" in out
+    assert "• Cheapest direct: no direct flights on these dates" in out
+    assert "Thu 14 Oct 09:40 → 13:05 (+1) · 18h25 · LHR→NRT · 1 stop via HEL (2h45) · AY 1332 / AY 73" in out
+
+
+def test_picks_shortest_layover():
+    from scanner import preferences
+    from scanner.models import Offer
+
+    a = Offer(price=900, airlines=["X"], stops=1, layover_minutes=[300])
+    b = Offer(price=1100, airlines=["Y"], stops=1, layover_minutes=[70])
+    d = Offer(price=1500, airlines=["Z"], stops=0)
+    p = preferences.picks([a, b, d])
+    assert p["cheapest"] is a and p["direct"] is d and p["short_layover"] is b
 
 
 def test_google_short_airline_names_count_as_oneworld():

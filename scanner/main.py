@@ -62,22 +62,34 @@ def times(o) -> str:
     return f"{when(o.depart_time)} → {a:%H:%M}" + (f" (+{days})" if days else "")
 
 
-def option_lines(w: config.Watch, r: SearchResult, sym: str) -> list[str]:
-    ranked = preferences.rank(r.offers, w.prefer_direct, w.prefer_alliances)[: w.summary_options]
-    if not ranked:
-        return []
-    wants = (["direct"] if w.prefer_direct else []) + [a.lower().replace("_", " ") for a in w.prefer_alliances]
-    head = "Top options" + (f" ({' and '.join(wants)} first)" if wants else "")
-    lines = [f"<b>{esc(head)}:</b>"]
-    for i, o in enumerate(ranked, 1):
-        airline = " + ".join(dict.fromkeys(o.airlines)) or "Unknown airline"
-        tag = preferences.tags(o, w.prefer_alliances)
-        tag_text = f" · ✓ {esc(', '.join(tag))}" if tag else ""
-        lines.append(f"{i}. <b>{money(o.price, sym)}</b> {esc(airline)}{tag_text}")
-        detail = [times(o), o.duration_text, f"{o.from_airport}→{o.to_airport}" if o.from_airport else "", o.stops_text if o.stops else ""]
-        if o.flight_numbers:
-            detail.append(" / ".join(o.flight_numbers))
-        lines.append("    " + esc(" · ".join(x for x in detail if x)))
+def option_detail(o: Offer, sym: str, w: config.Watch) -> list[str]:
+    airline = " + ".join(dict.fromkeys(o.airlines)) or "Unknown airline"
+    tag = preferences.tags(o, w.prefer_alliances)
+    tag_text = f" · ✓ {esc(', '.join(tag))}" if tag else ""
+    detail = [times(o), o.duration_text, f"{o.from_airport}→{o.to_airport}" if o.from_airport else "",
+              o.stops_text if o.stops else ""]
+    if o.flight_numbers:
+        detail.append(" / ".join(o.flight_numbers))
+    return [f"<b>{money(o.price, sym)}</b> {esc(airline)}{tag_text}", esc(" · ".join(x for x in detail if x))]
+
+
+def option_lines(w: config.Watch, r: SearchResult, sym: str, previous_cheapest: int | None = None) -> list[str]:
+    """Three picks per trip: cheapest overall, cheapest direct, shortest layover."""
+    picks = preferences.picks(r.offers)
+    labels = {"cheapest": "Cheapest", "direct": "Cheapest direct", "short_layover": "Shortest layover"}
+    missing = {"direct": "no direct flights on these dates", "short_layover": "no flights with a stop"}
+    lines = []
+    for key, label in labels.items():
+        o = picks.get(key)
+        if o is None:
+            lines.append(f"• {label}: {missing.get(key, 'none')}")
+            continue
+        head, detail = option_detail(o, sym, w)
+        if key == "cheapest" and previous_cheapest is not None and o.price != previous_cheapest:
+            diff = o.price - previous_cheapest
+            head += f" ({'▲' if diff > 0 else '▼'}{money(abs(diff), sym)} since yesterday)"
+        lines.append(f"• {label}: {head}")
+        lines.append("    " + detail)
     lines.append("<i>Times are the outbound flight, local time. Return times are on Google Flights.</i>")
     return lines
 
@@ -132,7 +144,6 @@ def summary_message(outcomes: list[RouteOutcome], sym: str, today: dt.date, used
             label = f"Flights you'd take ({esc(w.take.describe())})"
             if best:
                 lines.append(f"{label}: <b>{money(best.price, sym)}</b>{change(best.price, o.previous)}")
-                lines.append("    " + esc(best.describe()))
             else:
                 lines.append(f"{label}: none found on these dates")
         elif best:
@@ -148,13 +159,10 @@ def summary_message(outcomes: list[RouteOutcome], sym: str, today: dt.date, used
                 extra.append(f"Target: {money(w.target_price, sym)}")
         if extra:
             lines.append(" · ".join(extra))
-        if w.take and cheapest is not best:
-            lines.append(f"Cheapest overall: {money(cheapest.price, sym)}{change(cheapest.price, o.previous_overall)}"
-                         f" · {esc(cheapest.describe())}")
         g = google_line(o.result, sym)
         if g:
             lines.append(g)
-        options = option_lines(w, o.result, sym)
+        options = option_lines(w, o.result, sym, o.previous_overall)
         if options:
             lines.append("")
             lines.extend(options)

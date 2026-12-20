@@ -100,7 +100,7 @@ watches:
     adults: 1
     take:
       direct: true
-    target_price: 1000
+    target_price: 750
     drop_percent: 20
     prefer_direct: true
     prefer_alliance: [ONEWORLD]

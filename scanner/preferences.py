@@ -71,3 +71,20 @@ def acceptable(offer: Offer, rule) -> bool:
 def best_to_take(offers: list[Offer], rule) -> Offer | None:
     ok = [o for o in offers if acceptable(o, rule)]
     return min(ok, key=lambda o: o.price) if ok else None
+
+
+def picks(offers: list[Offer]) -> dict[str, Offer]:
+    """Cheapest overall, cheapest direct, and the connecting flight with the shortest layover."""
+    out = {}
+    if offers:
+        out["cheapest"] = min(offers, key=lambda o: o.price)
+    direct = [o for o in offers if o.stops == 0]
+    if direct:
+        out["direct"] = min(direct, key=lambda o: o.price)
+    connecting = [o for o in offers if o.stops > 0]
+    if connecting:
+        def wait(o: Offer) -> int:
+            # Total time on the ground; fall back to journey time when layovers weren't saved
+            return sum(o.layover_minutes) if o.layover_minutes else o.duration_minutes
+        out["short_layover"] = min(connecting, key=lambda o: (wait(o), o.price))
+    return out
