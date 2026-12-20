@@ -60,23 +60,6 @@ watches:
     prefer_alliance: [ONEWORLD]
     summary_options: 5
 
-  - name: London Heathrow to Fukuoka
-    from: LHR
-    to: [FUK]            # Fukuoka (no direct flights from London)
-    depart: 2027-10-14
-    return: 2027-10-30
-    cabin: economy
-    adults: 1
-    take:
-      alliance: [ONEWORLD]
-      max_stops: 1
-      max_hours: 20
-    target_price: 1300   # first check (20 Dec): £1,383 Cathay via Hong Kong
-    drop_percent: 20
-    prefer_direct: true
-    prefer_alliance: [ONEWORLD]
-    summary_options: 5
-
   - name: London to Chengdu, Chongqing or Xi'an
     from: [LHR, LGW]     # Heathrow and Gatwick
     to: [CTU, TFU, CKG, XIY]   # Chengdu (both airports), Chongqing, Xi'an

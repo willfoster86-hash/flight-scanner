@@ -23,7 +23,7 @@ def test_real_watches_file_loads():
     assert watches[1].destination == ["KIX"] and watches[1].prefer_alliances == ["ONEWORLD"]
     assert watches[1].target_price == 1150 and watches[1].take.max_hours == 20
     names = [x.name for x in watches]
-    assert "London Heathrow to Fukuoka" in names and "London to Hong Kong" in names
+    assert "London Heathrow to Fukuoka" not in names and "London to Hong Kong" in names
     china = next(x for x in watches if "Chengdu" in x.name)
     assert china.origin == ["LHR", "LGW"] and china.destination == ["CTU", "TFU", "CKG", "XIY"]
 
