@@ -15,6 +15,7 @@ settings:
   monthly_search_limit: 200
   source: serpapi        # where prices come from
   backup_source: fast_flights   # used only if the main source fails
+  dashboard_url: https://willfoster86-hash.github.io/flight-scanner/   # linked in every email
 
 # Each trip below:
 #   take:          the flights you'd actually take. Deal alerts, the target and

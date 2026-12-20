@@ -101,7 +101,7 @@ def google_line(r: SearchResult, sym: str) -> str:
     return ""
 
 
-def deal_message(o: RouteOutcome, sym: str) -> tuple[str, str]:
+def deal_message(o: RouteOutcome, sym: str, dashboard_url: str = "") -> tuple[str, str]:
     w, r, v = o.watch, o.result, o.verdict
     best = o.watched
     trip = "return" if w.return_date else "one way"
@@ -119,11 +119,16 @@ def deal_message(o: RouteOutcome, sym: str) -> tuple[str, str]:
         lines.append(g)
     if r.search_url:
         lines.append(link(r.search_url, "Open in Google Flights to book"))
+    if dashboard_url:
+        lines.append(link(dashboard_url, "See the price chart on your dashboard"))
     return f"Flight deal: {w.name} {money(best.price, sym)}", "\n".join(lines)
 
 
-def summary_message(outcomes: list[RouteOutcome], sym: str, today: dt.date, used: int, limit: int) -> tuple[str, str]:
+def summary_message(outcomes: list[RouteOutcome], sym: str, today: dt.date, used: int, limit: int,
+                    dashboard_url: str = "") -> tuple[str, str]:
     lines = [f"☀️ <b>Flight prices, {today.strftime('%a %d %b')}</b>"]
+    if dashboard_url:
+        lines.append(link(dashboard_url, "Open your dashboard for charts and all options"))
     for o in outcomes:
         w = o.watch
         lines.append("")
@@ -258,7 +263,7 @@ def run(args) -> int:
             currency_symbol=sym,
         )
         if o.verdict.should_alert:
-            notifier.send(*deal_message(o, sym))
+            notifier.send(*deal_message(o, sym, settings.dashboard_url))
             if not args.dry_run and result.source != "sample":
                 history.set_alert(w.id, best.price, now)
         elif not o.verdict.is_deal and result.source != "sample":
@@ -272,7 +277,7 @@ def run(args) -> int:
         args.summary == "auto" and settings.daily_summary and local_hour < 12 and not already
     )
     if want and outcomes:
-        notifier.send(*summary_message(outcomes, sym, today, used, settings.monthly_search_limit))
+        notifier.send(*summary_message(outcomes, sym, today, used, settings.monthly_search_limit, settings.dashboard_url))
         if not args.dry_run:
             history.set_meta("last_summary_date", today.isoformat())
 

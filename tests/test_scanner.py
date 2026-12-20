@@ -127,6 +127,7 @@ def test_full_run_sends_deal(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     tokyo = out.split("===== Flight deal: London Heathrow to Tokyo")[1].split("=====")[1]
     assert "£955" in tokyo and "(direct)" in tokyo and "at or below your target of £1,000" in tokyo
+    assert 'href="https://willfoster86-hash.github.io/flight-scanner/"' in tokyo
     assert "Japan Airlines" in tokyo
 
 
