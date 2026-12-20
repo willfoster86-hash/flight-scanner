@@ -16,6 +16,7 @@
     --text-secondary: #666666;
     --series-1: #257de0;
     --series-2: #f47230;
+    --series-3: #00b894;
     --band: rgba(0, 0, 0, 0.05);
     --reference: #555555;
     --up: #b4411c;
@@ -34,6 +35,7 @@
       --text-secondary: #9c9c9c;
       --series-1: #338ced;
       --series-2: #e76624;
+      --series-3: #00a888;
       --band: rgba(255, 255, 255, 0.07);
       --reference: #bdbdbd;
       --up: #f08a63;
@@ -52,6 +54,7 @@
     --text-secondary: #9c9c9c;
     --series-1: #338ced;
     --series-2: #e76624;
+    --series-3: #00a888;
     --band: rgba(255, 255, 255, 0.07);
     --reference: #bdbdbd;
     --up: #f08a63;
@@ -77,10 +80,11 @@
   }
   .route h2 { font-size: 18px; margin: 0; }
   .route .sub { color: var(--text-secondary); font-size: 13px; margin-top: 2px; }
-  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 6px; }
-  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 16px 0 6px; }
+  @media (max-width: 560px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .tile { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
   .tile .label { color: var(--text-secondary); font-size: 12px; }
+  .tile .rule { white-space: nowrap; }
   .tile .value { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
   .tile .note { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
   .tile.hero .value { font-size: 28px; }
@@ -173,24 +177,33 @@ function renderRoute(r, i) {
   el.className = "route";
   let html = `<h2>${esc(r.name)}</h2><div class="sub">${esc(r.route)} · ${esc(r.dates)} · ${esc(r.cabin)}</div>`;
 
-  if (!s.last) {
+  const overall = (r.overall || []).map((p) => ({ t: new Date(p.t), p: p.p }));
+  const lastOverall = overall.length ? overall[overall.length - 1] : null;
+  if (!s.last && !lastOverall) {
     el.innerHTML = html + `<div class="empty">No prices yet. They appear after the first check.</div>`;
     return el;
   }
 
-  let change = "No earlier day yet", changeCls = "";
-  if (s.prev) {
-    const d = s.last.p - s.prev.p;
-    change = d === 0 ? "No change" : (d > 0 ? "▲ " : "▼ ") + money(Math.abs(d));
-    changeCls = d > 0 ? "up" : d < 0 ? "down" : "";
+  const heroLabel = r.takeLabel ? `Cheapest you'd take <span class="rule">(${esc(r.takeLabel)})</span>` : "Cheapest now";
+  let tiles = "";
+  if (s.last) {
+    let change = "No earlier day yet", changeCls = "";
+    if (s.prev) {
+      const d = s.last.p - s.prev.p;
+      change = d === 0 ? "No change" : (d > 0 ? "▲ " : "▼ ") + money(Math.abs(d));
+      changeCls = d > 0 ? "up" : d < 0 ? "down" : "";
+    }
+    const gap = r.target != null ? s.last.p - r.target : null;
+    tiles += tile(heroLabel, money(s.last.p), esc(fmtFull(s.last.t)), "hero");
+    tiles += tile("Since yesterday", `<span class="${changeCls}">${change}</span>`, s.prev ? "was " + money(s.prev.p) : "");
+    tiles += tile("Lowest seen", money(s.lowest.p), esc(fmtDay(s.lowest.t)));
+    tiles += tile("Your target", r.target != null ? money(r.target) : "Not set", gap == null ? "" : gap > 0 ? money(gap) + " to go" : "Reached ✓");
+  } else {
+    tiles += tile(heroLabel, "None", "No flights like this on these dates yet", "hero");
+    tiles += tile("Your target", r.target != null ? money(r.target) : "Not set", "");
   }
-  const gap = r.target != null ? s.last.p - r.target : null;
-  html += `<div class="tiles">
-    ${tile("Cheapest now", money(s.last.p), esc(fmtFull(s.last.t)), "hero")}
-    ${tile("Since yesterday", `<span class="${changeCls}">${change}</span>`, s.prev ? "was " + money(s.prev.p) : "")}
-    ${tile("Lowest seen", money(s.lowest.p), esc(fmtDay(s.lowest.t)))}
-    ${tile("Your target", money(r.target), gap == null ? "" : gap > 0 ? money(gap) + " to go" : "Reached ✓")}
-  </div>`;
+  if (lastOverall) tiles += tile("Cheapest overall", money(lastOverall.p), "any airline, any stops");
+  html += `<div class="tiles">${tiles}</div>`;
 
   if (r.typical) {
     const lvl = r.level ? ` Google rates today's price as <b>${esc(r.level)}</b>.` : "";
@@ -238,7 +251,8 @@ function drawChart(host, tip, r, s) {
   const m = { top: 14, right: 12, bottom: 26, left: 48 };
   const ours = s.pts;
   const goog = (r.google || []).map((p) => ({ t: new Date(p.t), p: p.p }));
-  const all = ours.concat(goog);
+  const over = (r.overall || []).map((p) => ({ t: new Date(p.t), p: p.p }));
+  const all = ours.concat(goog, over);
   const vals = all.map((p) => p.p);
   if (r.target != null) vals.push(r.target);
   if (r.typical) vals.push(...r.typical);
@@ -276,36 +290,44 @@ function drawChart(host, tip, r, s) {
   if (goog.length > 1) {
     svg += `<path d="${path(goog)}" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
+  if (over.length > 1) {
+    svg += `<path d="${path(over)}" fill="none" stroke="var(--series-3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
   if (ours.length > 1) {
     svg += `<path d="${path(ours)}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
-  for (const p of [s.lowest, s.last]) {
+  for (const p of [s.lowest, s.last].filter(Boolean)) {
     svg += `<circle cx="${x(p.t.getTime())}" cy="${y(p.p)}" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`;
   }
   svg += `<line class="cross" x1="0" x2="0" y1="${m.top}" y2="${H - m.bottom}" stroke="var(--text-secondary)" stroke-width="1" opacity="0"/>`;
   svg += `<circle class="dot1" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" opacity="0"/>`;
   svg += `<circle class="dot2" r="5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2" opacity="0"/>`;
+  svg += `<circle class="dot3" r="5" fill="var(--series-3)" stroke="var(--surface-1)" stroke-width="2" opacity="0"/>`;
   svg += `<rect class="hit" x="${m.left}" y="0" width="${W - m.left - m.right}" height="${H}" fill="transparent"/>`;
   svg += `</svg>`;
 
-  const legend = `<div class="legend"><span><i style="background:var(--series-1)"></i>Our checks</span>${
+  const oursLabel = r.takeLabel ? "Flights you'd take" : "Our checks";
+  const legend = `<div class="legend"><span><i style="background:var(--series-1)"></i>${oursLabel}</span>${
+    over.length ? `<span><i style="background:var(--series-3)"></i>Cheapest overall</span>` : ""
+  }${
     goog.length ? `<span><i style="background:var(--series-2)"></i>Google's price history</span>` : ""
   }<span><i class="dash"></i>Your target</span></div>`;
   host.innerHTML = legend + svg;
 
   const el = host.querySelector("svg"), cross = el.querySelector(".cross"), hit = el.querySelector(".hit");
-  const dot1 = el.querySelector(".dot1"), dot2 = el.querySelector(".dot2");
+  const dot1 = el.querySelector(".dot1"), dot2 = el.querySelector(".dot2"), dot3 = el.querySelector(".dot3");
   const nearest = (pts, t) => pts.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), pts[0]);
   const move = (ev) => {
     const box = el.getBoundingClientRect();
     const cx = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - box.left) * (W / box.width);
     const t = t0 + ((cx - m.left) / (W - m.left - m.right)) * (t1 - t0);
     const a = ours.length ? nearest(ours, t) : null, b = goog.length ? nearest(goog, t) : null;
+    const c = over.length ? nearest(over, t) : null;
     const near = (p) => p && Math.abs(p.t - t) < Math.max(1.5 * 864e5, (t1 - t0) / 40);
     const px = x(t);
     cross.setAttribute("x1", px); cross.setAttribute("x2", px); cross.setAttribute("opacity", 1);
     let rows = `<div class="tip-day">${esc(fmtDay(new Date(t)))}</div>`, topY = H;
-    for (const [p, dot, label] of [[a, dot1, "Our check"], [b, dot2, "Google"]]) {
+    for (const [p, dot, label] of [[a, dot1, oursLabel], [c, dot3, "Cheapest overall"], [b, dot2, "Google"]]) {
       if (near(p)) {
         dot.setAttribute("cx", x(p.t.getTime())); dot.setAttribute("cy", y(p.p)); dot.setAttribute("opacity", 1);
         rows += `<div>${label}: <b>${money(p.p)}</b></div>`;
@@ -318,7 +340,7 @@ function drawChart(host, tip, r, s) {
     tip.style.top = Math.max(el.offsetTop + topY * scale - tip.offsetHeight - 12, 0) + "px";
     tip.style.opacity = 1;
   };
-  const leave = () => { cross.setAttribute("opacity", 0); dot1.setAttribute("opacity", 0); dot2.setAttribute("opacity", 0); tip.style.opacity = 0; };
+  const leave = () => { cross.setAttribute("opacity", 0); [dot1, dot2, dot3].forEach((d) => d.setAttribute("opacity", 0)); tip.style.opacity = 0; };
   hit.addEventListener("pointermove", move);
   hit.addEventListener("pointerdown", move);
   hit.addEventListener("pointerleave", leave);

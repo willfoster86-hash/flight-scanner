@@ -15,6 +15,27 @@ class ConfigError(Exception):
 
 
 @dataclass
+class TakeRule:
+    """Which flights you'd actually take. Alerts and the target price use the cheapest of these."""
+
+    direct: bool = False
+    alliances: list[str] = field(default_factory=list)
+    max_stops: int | None = None
+    max_hours: float | None = None
+
+    def describe(self) -> str:
+        parts = []
+        if self.direct:
+            parts.append("direct")
+        parts += [a.lower().replace("_", " ") for a in self.alliances]
+        if self.max_stops is not None and not self.direct:
+            parts.append(f"up to {self.max_stops} stop" + ("s" if self.max_stops != 1 else ""))
+        if self.max_hours:
+            parts.append(f"under {self.max_hours:g}h")
+        return ", ".join(parts) or "any flight"
+
+
+@dataclass
 class Watch:
     name: str
     origin: list[str]
@@ -31,6 +52,7 @@ class Watch:
     prefer_direct: bool = True
     prefer_alliances: list[str] = field(default_factory=list)
     summary_options: int = 5
+    take: TakeRule | None = None
 
     @property
     def id(self) -> str:
@@ -77,6 +99,21 @@ def _date(value, field_name: str, watch_name: str) -> dt.date:
         return dt.date.fromisoformat(str(value))
     except ValueError:
         raise ConfigError(f"'{watch_name}': {field_name} must look like 2027-10-14, got {value!r}")
+
+
+def _take(raw, name: str) -> TakeRule | None:
+    if not raw:
+        return None
+    if not isinstance(raw, dict):
+        raise ConfigError(f"'{name}': 'take' should list rules such as direct: true")
+    stops = raw.get("max_stops")
+    hours = raw.get("max_hours")
+    return TakeRule(
+        direct=bool(raw.get("direct", False)),
+        alliances=[a.replace(" ", "_") for a in _codes(raw.get("alliance"), "take: alliance", name)],
+        max_stops=None if stops in (None, "any", "") else int(stops),
+        max_hours=None if hours in (None, "") else float(hours),
+    )
 
 
 def load(path: str | Path = "watches.yaml") -> tuple[Settings, list[Watch]]:
@@ -126,6 +163,7 @@ def load(path: str | Path = "watches.yaml") -> tuple[Settings, list[Watch]]:
                 prefer_direct=bool(w.get("prefer_direct", True)),
                 prefer_alliances=[a.replace(" ", "_") for a in _codes(w.get("prefer_alliance"), "prefer_alliance", name)],
                 summary_options=int(w.get("summary_options", 5)),
+                take=_take(w.get("take"), name),
             )
         )
     return settings, watches

@@ -19,8 +19,13 @@ def test_real_watches_file_loads():
     w = watches[0]
     assert w.origin == ["LHR"] and w.destination == ["HND", "NRT"]
     assert w.depart == dt.date(2027, 10, 14) and w.return_date == dt.date(2027, 10, 30)
-    assert w.target_price == 800 and w.max_stops is None
+    assert w.target_price == 1000 and w.max_stops is None and w.take.direct
     assert watches[1].destination == ["KIX"] and watches[1].prefer_alliances == ["ONEWORLD"]
+    assert watches[1].target_price is None and watches[1].take.max_hours == 20
+    names = [x.name for x in watches]
+    assert "London Heathrow to Fukuoka" in names and "London to Hong Kong" in names
+    china = next(x for x in watches if "Chengdu" in x.name)
+    assert china.origin == ["LHR", "LGW"] and china.destination == ["CTU", "TFU", "CKG", "XIY"]
 
 
 def test_bad_config_is_explained(tmp_path):
@@ -99,22 +104,41 @@ def test_full_run_with_sample(tmp_path, capsys, monkeypatch):
     ])
     out = capsys.readouterr().out
     assert code == 0
-    assert "£684" in out and "Finnair" in out
-    assert "Target: £800 ✅" in out
-    assert "Deal: London Heathrow to Tokyo" in out  # £684 is under the £800 target
+    # Tokyo: the flight he'd take is the £912 JAL direct; the £684 Finnair is cheapest overall
+    assert "Flights you'd take (direct): <b>£912</b>" in out
+    assert "Cheapest overall: £684" in out and "Finnair" in out
+    assert "Target: £1,000 ✅" in out
+    assert "Deal: London Heathrow to Tokyo" in out
+    # Osaka rule (oneworld, up to 1 stop, under 20h): the £684 Finnair qualifies
+    assert "Flights you'd take (oneworld, up to 1 stop, under 20h): <b>£684</b>" in out
 
 
 def test_full_run_sends_deal(tmp_path, capsys, monkeypatch):
     data = json.loads(FIXTURE.read_text())
-    data["best_flights"][1]["price"] = 455
+    data["best_flights"][0]["price"] = 955   # JAL direct
+    data["best_flights"][1]["price"] = 455   # Finnair, 1 stop: cheapest, but not direct
     f = tmp_path / "cheap.json"
     f.write_text(json.dumps(data))
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     main.main(["--config", str(ROOT / "watches.yaml"), "--db", str(tmp_path / "h.sqlite"),
                "--sample", str(f), "--summary", "never", "--dry-run"])
     out = capsys.readouterr().out
-    assert "Deal: London Heathrow to Tokyo" in out and "£455" in out
-    assert "at or below your target of £800" in out
+    tokyo = out.split("===== Flight deal: London Heathrow to Tokyo")[1].split("=====")[1]
+    assert "£955" in tokyo and "(direct)" in tokyo and "at or below your target of £1,000" in tokyo
+    assert "Japan Airlines" in tokyo
+
+
+def test_take_rule_matching():
+    from scanner import preferences
+    from scanner.config import TakeRule
+    from scanner.models import Offer
+
+    rule = TakeRule(alliances=["ONEWORLD"], max_stops=1, max_hours=20)
+    assert preferences.acceptable(Offer(price=1, airlines=["Finnair"], stops=1, duration_minutes=1100), rule)
+    assert not preferences.acceptable(Offer(price=1, airlines=["Finnair"], stops=1, duration_minutes=1300), rule)
+    assert not preferences.acceptable(Offer(price=1, airlines=["Korean Air"], stops=1, duration_minutes=900), rule)
+    assert not preferences.acceptable(Offer(price=1, airlines=["Finnair"], stops=2, duration_minutes=900), rule)
+    assert preferences.best_to_take([Offer(price=900, airlines=["X"], stops=1)], TakeRule(direct=True)) is None
 
 
 def test_email_via_resend(tmp_path, monkeypatch):

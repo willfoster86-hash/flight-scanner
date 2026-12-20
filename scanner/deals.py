@@ -37,12 +37,12 @@ def evaluate(
 ) -> Verdict:
     reasons = []
     if target is not None and price <= target:
-        reasons.append(f"at or below your target of {currency_symbol}{target}")
+        reasons.append(f"at or below your target of {currency_symbol}{target:,}")
 
     avg, avg_source = average_price(own_prices_30d, google_history)
     if avg and drop_percent > 0 and price <= avg * (1 - drop_percent / 100):
         pct = round((1 - price / avg) * 100)
-        reasons.append(f"{pct}% under the 30-day average of {currency_symbol}{avg:.0f} ({avg_source})")
+        reasons.append(f"{pct}% under the 30-day average of {currency_symbol}{avg:,.0f} ({avg_source})")
 
     is_deal = bool(reasons)
     # Only alert again if the price has dropped further since the last alert.

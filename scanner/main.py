@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo
 from . import config, deals, preferences, sources
 from .alerts import Notifier, esc
 from .history import History
-from .models import SearchResult, SourceError
+from .models import Offer, SearchResult, SourceError
 from .sources import serpapi
 
 SYMBOLS = {"GBP": "£", "EUR": "€", "USD": "$", "JPY": "¥"}
@@ -27,9 +27,11 @@ class RouteOutcome:
     watch: config.Watch
     result: SearchResult | None = None
     verdict: deals.Verdict | None = None
-    previous: int | None = None
+    previous: int | None = None      # yesterday's price of the flights you'd take (or cheapest overall)
     lowest: int | None = None
     problem: str | None = None
+    watched: Offer | None = None     # cheapest flight you'd take, or cheapest overall if no rule
+    previous_overall: int | None = None
 
 
 def money(amount, sym: str) -> str:
@@ -89,11 +91,12 @@ def google_line(r: SearchResult, sym: str) -> str:
 
 def deal_message(o: RouteOutcome, sym: str) -> tuple[str, str]:
     w, r, v = o.watch, o.result, o.verdict
-    best = r.cheapest
+    best = o.watched
     trip = "return" if w.return_date else "one way"
+    kind = f" ({esc(w.take.describe())})" if w.take else ""
     lines = [
         f"✈️ <b>Deal: {esc(w.name)}</b>",
-        f"<b>{money(best.price, sym)}</b> {trip}, {esc(w.cabin.replace('_', ' '))}",
+        f"<b>{money(best.price, sym)}</b> {trip}, {esc(w.cabin.replace('_', ' '))}{kind}",
         "Why: " + esc("; ".join(v.reasons)),
         "Flight: " + esc(best.describe()),
         "Outbound: " + esc(times(best)),
@@ -113,23 +116,41 @@ def summary_message(outcomes: list[RouteOutcome], sym: str, today: dt.date, used
         w = o.watch
         lines.append("")
         lines.append(f"<b>{esc(w.name)}</b> ({esc(w.dates_text)})")
-        best = o.result.cheapest if o.result else None
-        if o.problem or not best:
+        cheapest = o.result.cheapest if o.result else None
+        if o.problem or not cheapest:
             lines.append(esc(o.problem or "No flights found today."))
             continue
-        change = ""
-        if o.previous is not None:
-            diff = best.price - o.previous
-            change = " (no change)" if diff == 0 else f" ({'▲' if diff > 0 else '▼'}{money(abs(diff), sym)} since yesterday)"
-        lines.append(f"Cheapest today: <b>{money(best.price, sym)}</b>{change}")
+
+        def change(now_price, before):
+            if before is None:
+                return ""
+            diff = now_price - before
+            return " (no change)" if diff == 0 else f" ({'▲' if diff > 0 else '▼'}{money(abs(diff), sym)} since yesterday)"
+
+        best = o.watched
+        if w.take:
+            label = f"Flights you'd take ({esc(w.take.describe())})"
+            if best:
+                lines.append(f"{label}: <b>{money(best.price, sym)}</b>{change(best.price, o.previous)}")
+                lines.append("    " + esc(best.describe()))
+            else:
+                lines.append(f"{label}: none found on these dates")
+        elif best:
+            lines.append(f"Cheapest today: <b>{money(best.price, sym)}</b>{change(best.price, o.previous)}")
         extra = []
         if o.lowest is not None:
             extra.append(f"Lowest seen: {money(o.lowest, sym)}")
         if w.target_price:
-            gap = best.price - w.target_price
-            extra.append(f"Target: {money(w.target_price, sym)}" + (f" ({money(gap, sym)} to go)" if gap > 0 else " ✅"))
+            if best:
+                gap = best.price - w.target_price
+                extra.append(f"Target: {money(w.target_price, sym)}" + (f" ({money(gap, sym)} to go)" if gap > 0 else " ✅"))
+            else:
+                extra.append(f"Target: {money(w.target_price, sym)}")
         if extra:
             lines.append(" · ".join(extra))
+        if w.take and cheapest is not best:
+            lines.append(f"Cheapest overall: {money(cheapest.price, sym)}{change(cheapest.price, o.previous_overall)}"
+                         f" · {esc(cheapest.describe())}")
         g = google_line(o.result, sym)
         if g:
             lines.append(g)
@@ -196,24 +217,35 @@ def run(args) -> int:
             continue
 
         o.result = result
-        o.previous = history.latest_before(w.id, start_of_today)
-        own_30d = history.prices_since(w.id, now - dt.timedelta(days=30))
+        column = "take_cheapest" if w.take else "cheapest"
+        o.watched = preferences.best_to_take(result.offers, w.take) if w.take else result.cheapest
+        o.previous = history.latest_before(w.id, start_of_today, column)
+        o.previous_overall = history.latest_before(w.id, start_of_today)
+        own_30d = history.prices_since(w.id, now - dt.timedelta(days=30), column)
         if result.source != "sample":
-            history.record(w.id, result, settings.currency, now)
-        o.lowest = history.lowest_ever(w.id)
+            history.record(w.id, result, settings.currency, now, take=o.watched if w.take else None)
+        o.lowest = history.lowest_ever(w.id, column)
+        if result.source == "sample" and o.watched:
+            o.lowest = min(x for x in (o.lowest, o.watched.price) if x is not None)
 
-        best = result.cheapest
-        if not best:
+        if not result.cheapest:
             print(f"{w.name}: no flights found")
             continue
-        print(f"{w.name}: cheapest {money(best.price, sym)} — {best.describe()} ({len(result.offers)} options)")
+        print(f"{w.name}: cheapest {money(result.cheapest.price, sym)} — {result.cheapest.describe()} ({len(result.offers)} options)")
+        if w.take:
+            print(f"{w.name}: flights you'd take ({w.take.describe()}): "
+                  + (f"{money(o.watched.price, sym)} — {o.watched.describe()}" if o.watched else "none found"))
+        best = o.watched
+        if not best:
+            continue
 
         o.verdict = deals.evaluate(
             price=best.price,
             target=w.target_price,
             drop_percent=w.drop_percent,
             own_prices_30d=own_30d,
-            google_history=result.google_price_history,
+            # Google's history is for the cheapest overall, so only use it when there is no 'take' rule
+            google_history=[] if w.take else result.google_price_history,
             last_alert_price=history.last_alert_price(w.id),
             currency_symbol=sym,
         )

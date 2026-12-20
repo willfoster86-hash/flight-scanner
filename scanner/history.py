@@ -7,7 +7,7 @@ import sqlite3
 from dataclasses import asdict
 from pathlib import Path
 
-from .models import SearchResult
+from .models import Offer, SearchResult
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS searches (
@@ -22,7 +22,8 @@ CREATE TABLE IF NOT EXISTS searches (
     google_typical_high INTEGER,
     google_price_level TEXT,
     offers_json TEXT,
-    google_history_json TEXT            -- Google's recent daily prices: [[unix time, price], ...]
+    google_history_json TEXT,           -- Google's recent daily prices: [[unix time, price], ...]
+    take_cheapest INTEGER               -- cheapest of the flights you'd take (see 'take' in watches.yaml)
 );
 CREATE INDEX IF NOT EXISTS searches_watch ON searches(watch_id, searched_at);
 CREATE TABLE IF NOT EXISTS alerts (
@@ -47,41 +48,52 @@ class History:
         cols = {r[1] for r in self.db.execute("PRAGMA table_info(searches)")}
         if "google_history_json" not in cols:
             self.db.execute("ALTER TABLE searches ADD COLUMN google_history_json TEXT")
+        if "take_cheapest" not in cols:
+            self.db.execute("ALTER TABLE searches ADD COLUMN take_cheapest INTEGER")
 
     def close(self):
         self.db.commit()
         self.db.close()
 
     # --- searches -------------------------------------------------------
-    def record(self, watch_id: str, result: SearchResult, currency: str, when: dt.datetime) -> None:
+    def record(self, watch_id: str, result: SearchResult, currency: str, when: dt.datetime,
+               take: Offer | None = None) -> None:
         cheapest = result.cheapest
         offers = sorted(result.offers, key=lambda o: o.price)[:40]
+        if take is not None and take not in offers:
+            offers.append(take)
         self.db.execute(
             "INSERT INTO searches (watch_id, searched_at, source, cheapest, currency, google_lowest,"
-            " google_typical_low, google_typical_high, google_price_level, offers_json, google_history_json)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            " google_typical_low, google_typical_high, google_price_level, offers_json, google_history_json,"
+            " take_cheapest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 watch_id, _iso(when), result.source, cheapest.price if cheapest else None, currency,
                 result.google_lowest, result.google_typical_low, result.google_typical_high,
                 result.google_price_level, json.dumps([asdict(o) for o in offers]),
                 json.dumps(result.google_price_points) if result.google_price_points else None,
+                take.price if take else None,
             ),
         )
         self.db.commit()
 
-    def prices_since(self, watch_id: str, since: dt.datetime) -> list[int]:
+    PRICE_COLUMNS = ("cheapest", "take_cheapest")
+
+    def prices_since(self, watch_id: str, since: dt.datetime, column: str = "cheapest") -> list[int]:
+        assert column in self.PRICE_COLUMNS
         rows = self.db.execute(
-            "SELECT cheapest FROM searches WHERE watch_id=? AND searched_at>=? AND cheapest IS NOT NULL",
+            f"SELECT {column} FROM searches WHERE watch_id=? AND searched_at>=? AND {column} IS NOT NULL",
             (watch_id, _iso(since)),
         )
         return [r[0] for r in rows]
 
-    def lowest_ever(self, watch_id: str) -> int | None:
-        return self.db.execute("SELECT MIN(cheapest) FROM searches WHERE watch_id=?", (watch_id,)).fetchone()[0]
+    def lowest_ever(self, watch_id: str, column: str = "cheapest") -> int | None:
+        assert column in self.PRICE_COLUMNS
+        return self.db.execute(f"SELECT MIN({column}) FROM searches WHERE watch_id=?", (watch_id,)).fetchone()[0]
 
-    def latest_before(self, watch_id: str, before: dt.datetime) -> int | None:
+    def latest_before(self, watch_id: str, before: dt.datetime, column: str = "cheapest") -> int | None:
+        assert column in self.PRICE_COLUMNS
         row = self.db.execute(
-            "SELECT cheapest FROM searches WHERE watch_id=? AND searched_at<? AND cheapest IS NOT NULL"
+            f"SELECT {column} FROM searches WHERE watch_id=? AND searched_at<? AND {column} IS NOT NULL"
             " ORDER BY searched_at DESC LIMIT 1",
             (watch_id, _iso(before)),
         ).fetchone()

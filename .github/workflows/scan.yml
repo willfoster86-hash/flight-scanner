@@ -2,10 +2,9 @@ name: Check flight prices
 
 on:
   schedule:
-    # Times are UTC: 06:00 is 6am in UK winter / 7am in summer,
-    # 17:00 is 5pm in winter / 6pm in summer. GitHub can start these a little late.
-    - cron: "0 6 * * *"
-    - cron: "0 17 * * *"
+    # Once a day. Time is UTC: 05:00 is 5am in UK winter / 6am in summer.
+    # GitHub can start it a little late, so the email usually lands by 6-7am.
+    - cron: "0 5 * * *"
   workflow_dispatch:   # adds a "Run workflow" button on the Actions tab
     inputs:
       send_summary:
