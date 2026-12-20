@@ -80,6 +80,7 @@ class Settings:
     monthly_search_limit: int = 200
     source: str = "serpapi"
     backup_source: str | None = "fast_flights"
+    dashboard_url: str = ""
 
 
 def _codes(value, field_name: str, watch_name: str) -> list[str]:
@@ -127,6 +128,7 @@ def load(path: str | Path = "watches.yaml") -> tuple[Settings, list[Watch]]:
         monthly_search_limit=int(s.get("monthly_search_limit", 200)),
         source=s.get("source", "serpapi"),
         backup_source=s.get("backup_source") or None,
+        dashboard_url=str(s.get("dashboard_url") or ""),
     )
 
     watches = []

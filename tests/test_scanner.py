@@ -21,9 +21,9 @@ def test_real_watches_file_loads():
     assert w.depart == dt.date(2027, 10, 14) and w.return_date == dt.date(2027, 10, 30)
     assert w.target_price == 1000 and w.max_stops is None and w.take.direct
     assert watches[1].destination == ["KIX"] and watches[1].prefer_alliances == ["ONEWORLD"]
-    assert watches[1].target_price is None and watches[1].take.max_hours == 20
+    assert watches[1].target_price == 1150 and watches[1].take.max_hours == 20
     names = [x.name for x in watches]
-    assert "London Heathrow to Fukuoka" in names and "London to Hong Kong" in names
+    assert "London Heathrow to Fukuoka" not in names and "London to Hong Kong" in names
     china = next(x for x in watches if "Chengdu" in x.name)
     assert china.origin == ["LHR", "LGW"] and china.destination == ["CTU", "TFU", "CKG", "XIY"]
 
@@ -127,6 +127,7 @@ def test_full_run_sends_deal(tmp_path, capsys, monkeypatch):
     out = capsys.readouterr().out
     tokyo = out.split("===== Flight deal: London Heathrow to Tokyo")[1].split("=====")[1]
     assert "£955" in tokyo and "(direct)" in tokyo and "at or below your target of £1,000" in tokyo
+    assert 'href="https://willfoster86-hash.github.io/flight-scanner/"' in tokyo
     assert "Japan Airlines" in tokyo
 
 
