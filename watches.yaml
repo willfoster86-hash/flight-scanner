@@ -9,12 +9,20 @@ settings:
   country: uk            # search as if from the UK
   timezone: Europe/London
   daily_summary: true    # send a summary with the morning check
-  # SerpApi's free plan allows 250 searches a month. Each route uses
-  # one search per check (two checks a day = about 62 a month per route).
+  # SerpApi's free plan allows 250 searches a month. Each trip uses one
+  # search per check, and there is one check a day (about 31 a month per trip).
   # The scanner stops searching for the month when it reaches this number.
   monthly_search_limit: 200
   source: serpapi        # where prices come from
   backup_source: fast_flights   # used only if the main source fails
+
+# Each trip below:
+#   take:          the flights you'd actually take. Deal alerts, the target and
+#                  the "lowest seen" use the cheapest of these. Rules you can use:
+#                  direct: true, alliance: [ONEWORLD], max_stops: 1, max_hours: 20
+#   target_price:  alert me when a flight I'd take costs this or less
+#   drop_percent:  also alert when it's this much under its 30-day average
+#   prefer_...:    how options are ordered in the summary and dashboard
 
 watches:
   - name: London Heathrow to Tokyo
@@ -26,23 +34,73 @@ watches:
     adults: 1
     airlines: []         # empty = any airline. Examples: [BA, JL] or [ONEWORLD]
     max_stops: any       # any, 0 (direct only), 1 or 2
-    target_price: 800    # alert me when the return fare is at or below this
-    drop_percent: 20     # also alert when the price is 20% under its 30-day average
-    # How options are listed in the summary: your preferences first, then by price.
+    take:
+      direct: true
+    target_price: 1000
+    drop_percent: 20
     prefer_direct: true
     prefer_alliance: [ONEWORLD]   # or [] for no preference
     summary_options: 5            # how many options to list
 
   - name: London Heathrow to Osaka
     from: LHR
-    to: [KIX]            # Osaka Kansai (Osaka's international airport)
+    to: [KIX]            # Osaka Kansai (no direct flights from London)
     depart: 2027-10-14
     return: 2027-10-30
     cabin: economy
     adults: 1
-    airlines: []
-    max_stops: any
-    target_price: 800
+    take:
+      alliance: [ONEWORLD]
+      max_stops: 1
+      max_hours: 20
+    target_price:        # set after the first prices come in
+    drop_percent: 20
+    prefer_direct: true
+    prefer_alliance: [ONEWORLD]
+    summary_options: 5
+
+  - name: London Heathrow to Fukuoka
+    from: LHR
+    to: [FUK]            # Fukuoka (no direct flights from London)
+    depart: 2027-10-14
+    return: 2027-10-30
+    cabin: economy
+    adults: 1
+    take:
+      alliance: [ONEWORLD]
+      max_stops: 1
+      max_hours: 20
+    target_price:        # set after the first prices come in
+    drop_percent: 20
+    prefer_direct: true
+    prefer_alliance: [ONEWORLD]
+    summary_options: 5
+
+  - name: London to Chengdu, Chongqing or Xi'an
+    from: [LHR, LGW]     # Heathrow and Gatwick
+    to: [CTU, TFU, CKG, XIY]   # Chengdu (both airports), Chongqing, Xi'an
+    depart: 2027-10-14
+    return: 2027-10-30
+    cabin: economy
+    adults: 1
+    take:
+      direct: true       # Tianjin Airlines flies direct to Chongqing and Xi'an a few days a week
+    target_price: 1000
+    drop_percent: 20
+    prefer_direct: true
+    prefer_alliance: [ONEWORLD]
+    summary_options: 5
+
+  - name: London to Hong Kong
+    from: [LHR, LGW]
+    to: [HKG]            # then train or a short flight to Chengdu, Chongqing or Xi'an
+    depart: 2027-10-14
+    return: 2027-10-30
+    cabin: economy
+    adults: 1
+    take:
+      direct: true
+    target_price: 750
     drop_percent: 20
     prefer_direct: true
     prefer_alliance: [ONEWORLD]

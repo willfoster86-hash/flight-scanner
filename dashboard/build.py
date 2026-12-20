@@ -52,7 +52,18 @@ def route_data(db: sqlite3.Connection, w: config.Watch, currency: str = "GBP") -
         " FROM searches WHERE watch_id=? ORDER BY searched_at",
         (w.id,),
     ).fetchall()
-    points = [{"t": r[0], "p": r[1]} for r in rows if r[1] is not None]
+    overall = [{"t": r[0], "p": r[1]} for r in rows if r[1] is not None]
+    if w.take:
+        # Worked out from each check's saved options, so changing the rule also redraws the past
+        known = {f.name for f in fields(Offer)}
+        points = []
+        for r in rows:
+            offers = [Offer(**{k: v for k, v in o.items() if k in known}) for o in json.loads(r[5] or "[]")]
+            best = preferences.best_to_take(offers, w.take)
+            if best:
+                points.append({"t": r[0], "p": best.price})
+    else:
+        points = overall
     latest = next((r for r in reversed(rows) if r[1] is not None), None)
     return {
         "name": w.name,
@@ -62,6 +73,8 @@ def route_data(db: sqlite3.Connection, w: config.Watch, currency: str = "GBP") -
         "target": w.target_price,
         "dropPercent": w.drop_percent,
         "points": points,
+        "overall": overall if w.take else [],
+        "takeLabel": w.take.describe() if w.take else None,
         "typical": [latest[2], latest[3]] if latest and latest[2] else None,
         "level": latest[4] if latest else None,
         "options": ranked_options(w, latest[5] if latest else None, currency),

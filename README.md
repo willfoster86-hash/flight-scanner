@@ -5,10 +5,11 @@ It runs on GitHub's computers for free, so nothing needs to stay switched on.
 
 ## What it does
 
-- **Twice a day** (about 6–7am and 5–6pm UK time) it looks up every route in
+- **Once a day** (about 5am UK time) it looks up every trip in
   [`watches.yaml`](watches.yaml) on Google Flights, using SerpApi.
-- **Deal alert, straight away**, when the cheapest fare is at or below your target
-  price, or 20% under that route's 30-day average. It won't repeat the same deal;
+- **Deal alert, straight away**, when the cheapest flight you'd actually take (your
+  `take` rule, e.g. direct only) is at or below your target price, or 20% under its
+  30-day average. It won't repeat the same deal;
   you only hear again if the price drops further.
 - **Morning summary** with each route's cheapest fare, the change since yesterday,
   the lowest seen, your target, and what Google thinks is a normal price.
@@ -24,8 +25,8 @@ Keys and passwords stay hidden in GitHub's secrets store.
 Open [`watches.yaml`](watches.yaml) on GitHub, tap the pencil icon, change the
 dates, airports or target price, then tap **Commit changes**. That's it.
 
-Each route uses one SerpApi search per check, so about 62 a month. The free
-SerpApi plan has 250 a month, so up to 3 routes fit. The scanner stops searching
+Each trip uses one SerpApi search per check, so about 31 a month. The free
+SerpApi plan has 250 a month, so up to about 6 trips fit. The scanner stops searching
 for the month at 200 (you can change `monthly_search_limit`).
 
 ## One-time setup (secrets)
